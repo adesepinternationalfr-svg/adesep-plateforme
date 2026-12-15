@@ -1,0 +1,10 @@
+{% extends "admin/abase.html" %}{% block title %}Attestation d'adhésion{% endblock %}
+{% block content %}<p class="noprint toolbar"><a class="btn small sec" href="/admin/m/membres/{{ m.id }}">← Fiche</a> <span class="small">Imprimer ou « Enregistrer en PDF », puis faire signer.</span></p>
+<div class="paper">
+<p><strong>ADESEP INTERNATIONAL</strong><br>Association loi 1901 — 6 Cours de Bohème, 35200 Rennes<br>{% if config.RNA_NUMBER %}RNA : {{ config.RNA_NUMBER }}{% else %}Déclaration déposée le 15/12/2026 — numéro RNA en attente{% endif %}</p>
+<h1>Attestation d'adhésion</h1>
+<p>L'association ADESEP INTERNATIONAL atteste que <strong>{{ m.prenom }} {{ m.nom }}</strong> est adhérent(e) de l'association en qualité de <strong>{{ m.type_adhesion or 'membre' }}</strong>, sous le numéro <strong class="mono">{{ m.numero_adherent }}</strong>, et que son adhésion est valable jusqu'au <strong>{{ m.valide_jusqu.strftime('%d/%m/%Y') }}</strong>.</p>
+<p>Attestation délivrée pour servir et valoir ce que de droit.</p>
+<p>Fait à Rennes, le {{ today.strftime('%d/%m/%Y') }}.</p>
+<div class="sign"><div>Pour l'association,<br>Nom, qualité et signature :<br><br><br>____________________________</div><div class="qr-s">{{ qr }}<br><span class="small">Vérification en ligne</span></div></div>
+</div>{% endblock %}

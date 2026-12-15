@@ -1,7 +1,7 @@
 """Tables fixes : utilisateurs, journal, formulaires reçus, pages, traductions, boîte d'envoi."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -120,3 +120,18 @@ class Sequence(Base):
     __tablename__ = "sequences"
     name: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Cotisation(Base):
+    """Historique des cotisations d'un adhérent (module membres)."""
+    __tablename__ = "cotisations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    membre_id: Mapped[int] = mapped_column(Integer, index=True)
+    annee: Mapped[int] = mapped_column(Integer)
+    montant: Mapped[float] = mapped_column(Numeric(12, 2))
+    devise: Mapped[str] = mapped_column(String(5), default="EUR")
+    date_paiement: Mapped[date] = mapped_column(Date)
+    mode: Mapped[str] = mapped_column(String(40), default="")
+    reference: Mapped[str] = mapped_column(String(120), default="")
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Vérification d'adhésion — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}<div class="verif">
+<h1>Vérification d'une carte d'adhérent</h1>
+{% if m %}<p class="{{ 'ok' if ok else 'ko' }}"><strong>{{ "Adhésion valide" if ok else "Adhésion expirée" }}</strong></p>
+<p>N° <span class="mono">{{ m.numero_adherent }}</span><br>Valide jusqu'au {{ m.valide_jusqu.strftime('%d/%m/%Y') }}</p>
+{% else %}<p class="ko"><strong>Carte inconnue ou adhésion non valide.</strong></p>{% endif %}
+<p class="small">Cette page n'affiche volontairement aucune donnée personnelle.</p></div>{% endblock %}

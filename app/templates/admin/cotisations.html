@@ -1,0 +1,17 @@
+{% extends "admin/abase.html" %}{% block title %}Cotisations{% endblock %}
+{% block content %}<h1>Cotisations — {{ m.prenom }} {{ m.nom }}</h1>
+<p>N° d'adhérent : <strong>{{ m.numero_adherent or 'non attribué (adhésion non validée)' }}</strong> · valide jusqu'au : <strong>{{ m.valide_jusqu.strftime('%d/%m/%Y') if m.valide_jusqu else '—' }}</strong></p>
+<p class="notice">Montant annuel : fixé par l'Assemblée générale (statuts, art. 8) — à saisir selon la décision en vigueur.</p>
+<table class="tbl"><tr><th>Année</th><th>Montant</th><th>Payée le</th><th>Mode</th><th>Référence</th><th>Saisie par</th></tr>
+{% for c in rows %}<tr><td>{{ c.annee }}</td><td>{{ c.montant }} {{ c.devise }}</td><td>{{ c.date_paiement.strftime('%d/%m/%Y') }}</td><td>{{ c.mode }}</td><td>{{ c.reference }}</td><td>{{ c.created_by }}</td></tr>
+{% else %}<tr><td colspan="6">Aucune cotisation enregistrée.</td></tr>{% endfor %}</table>
+{% if can(user,'cotisations','edit') %}<h2>Enregistrer un paiement</h2>
+<form method="post" class="form narrow"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="grid2">
+<div class="field"><label for="a">Année</label><input id="a" name="annee" type="number" value="{{ year }}" required></div>
+<div class="field"><label for="mt">Montant</label><input id="mt" name="montant" inputmode="decimal" required></div>
+<div class="field"><label for="dv">Devise</label><select id="dv" name="devise">{% for d in ['EUR','USD','ETB','DJF','SOS','SLSH'] %}<option>{{ d }}</option>{% endfor %}</select></div>
+<div class="field"><label for="dp">Date de paiement</label><input id="dp" name="date_paiement" type="date" required></div>
+<div class="field"><label for="md">Mode</label><select id="md" name="mode"><option>virement</option><option>espèces</option><option>chèque</option><option>HelloAsso</option><option>autre</option></select></div>
+<div class="field"><label for="rf">Référence (reçu, relevé)</label><input id="rf" name="reference"></div></div>
+<button class="btn">Enregistrer</button></form>{% endif %}
+<p><a href="/admin/m/membres/{{ m.id }}">← Fiche de l'adhérent</a></p>{% endblock %}

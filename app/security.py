@@ -70,9 +70,9 @@ PERMS: dict[str, dict[str, set]] = {
     "super_admin": {"*": ALL, "users": ALL, "settings": ALL, "submissions": ALL, "confidential": ALL, "pages": ALL, "audit": RE, "backup": ALL},
     "president": {"*": ALL, "users": RW, "submissions": ALL, "confidential": RW, "pages": RW, "audit": RE, "backup": RE},
     "directeur": {"*": RW, "submissions": RW, "confidential": RW, "pages": RW, "audit": R},
-    "secretaire": {"membres": ALL, "benevoles": RW, "documents": ALL, "communications": RW, "evenements": RW, "taches": RW,
+    "secretaire": {"cotisations": RW, "membres": ALL, "benevoles": RW, "documents": ALL, "communications": RW, "evenements": RW, "taches": RW,
                    "partenaires": R, "projets": R, "submissions": RW, "pages": RW},
-    "tresorier": {"finances": ALL, "donateurs": RW, "subventions": RW, "campagnes": RW, "projets": R, "stocks": RE,
+    "tresorier": {"cotisations": ALL, "finances": ALL, "donateurs": RW, "subventions": RW, "campagnes": RW, "projets": R, "stocks": RE,
                   "membres": R, "indicateurs": RE, "documents": R},
     "coordinateur": {"antennes": RW, "projets": RW, "taches": RW, "partenaires": RW, "financeurs": RW, "subventions": RW,
                      "expeditions": RW, "stocks": RW, "indicateurs": RW, "beneficiaires": RW, "benevoles": RW,
@@ -86,6 +86,7 @@ PERMS: dict[str, dict[str, set]] = {
 }
 # Modules exclus du joker "*" : ils doivent être accordés nommément
 EXPLICIT_ONLY = {"users", "settings", "confidential", "audit", "backup", "beneficiaires", "donateurs", "finances"}
+FIN_VALIDATORS = {"super_admin", "president", "tresorier", "directeur"}
 ADMIN_ROLES_REQUIRING_2FA = {"super_admin", "president", "directeur", "secretaire", "tresorier", "coordinateur", "auditeur"}
 
 

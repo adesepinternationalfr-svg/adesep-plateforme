@@ -50,3 +50,6 @@ LOGIN_MAX_ATTEMPTS = 5
 LOGIN_LOCK_MINUTES = 15
 FORM_MIN_SECONDS = 3  # un humain met plus de 3 s à remplir un formulaire
 FORM_RATE_PER_HOUR = 20
+
+# Seuil (en euros) au-delà duquel une opération financière exige une seconde validation
+FIN_DOUBLE_VALIDATION_EUR = float(os.getenv("FIN_DOUBLE_VALIDATION_EUR", "1000"))

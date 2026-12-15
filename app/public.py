@@ -59,6 +59,29 @@ def health(db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 
+@router.get("/sw.js")
+def service_worker():
+    from pathlib import Path as _P
+    return Response((_P(__file__).parent / "static" / "js" / "sw.js").read_text(), media_type="application/javascript",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@router.get("/manifest.webmanifest")
+def manifest():
+    from pathlib import Path as _P
+    return Response((_P(__file__).parent / "static" / "manifest.webmanifest").read_text(), media_type="application/manifest+json")
+
+
+@router.get("/verif/{token}")
+def verify_card(request: Request, token: str, db: Session = Depends(get_db)):
+    """Vérification publique d'une carte : numéro et validité seulement, aucune donnée personnelle."""
+    from datetime import date as _d
+    M = MODELS["membres"]
+    m = db.scalar(select(M).where(M.carte_token == token[:64], M.statut == "validé")) if len(token) >= 16 else None
+    ok = bool(m and m.valide_jusqu and m.valide_jusqu >= _d.today())
+    return render(request, "verif.html", page_ctx(db, "fr", m=m, ok=ok), lang="fr")
+
+
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
     if config.PREVIEW_PASSWORD:
@@ -72,7 +95,7 @@ def sitemap(db: Session = Depends(get_db)):
     slugs = [p.slug for p in db.scalars(select(Page).where(Page.lang == "fr", Page.status != "brouillon"))]
     for lang in config.LANGS:
         urls.append(f"{config.SITE_URL}/{lang}/")
-        urls += [f"{config.SITE_URL}/{lang}/{s}" for s in slugs if s != "accueil" and not s.startswith("prog-")]
+        urls += [f"{config.SITE_URL}/{lang}/{s}" for s in slugs if s not in ("accueil", "hors-connexion") and not s.startswith("prog-")]
         urls += [f"{config.SITE_URL}/{lang}/programme/{k}" for k in content.PROGRAM_SLUGS]
         urls += [f"{config.SITE_URL}/{lang}/formulaire/{f.key}" for f in FORMS]
     body = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
@@ -120,6 +143,23 @@ LISTINGS = {  # page -> (module, filtre public, colonnes affichées)
 }
 
 
+def impact_data(db: Session) -> dict:
+    """Chiffres agrégés, jamais nominatifs. Séparation stricte réalisé / objectif."""
+    from sqlalchemy import func
+    P, B, Bn, S, C, I = (MODELS[k] for k in ("projets", "benevoles", "beneficiaires", "stocks", "campagnes", "indicateurs"))
+    n_benef = db.scalar(select(func.count()).select_from(Bn).where(Bn.statut.in_(["suivi", "clos"]))) or 0
+    return {
+        "projets": db.execute(select(P.statut, func.count()).group_by(P.statut)).all(),
+        "benevoles": db.scalar(select(func.count()).select_from(B).where(B.statut == "actif")) or 0,
+        "beneficiaires": n_benef if n_benef >= 5 else None,  # sous 5 : non publié (risque de réidentification)
+        "materiel": db.scalar(select(func.coalesce(func.sum(S.quantite), 0)).where(S.statut == "distribué")) or 0,
+        "collecte": db.scalar(select(func.coalesce(func.sum(C.collecte_eur), 0)).where(C.public.is_(True))) or 0,
+        "objectif": db.scalar(select(func.coalesce(func.sum(C.objectif_eur), 0)).where(C.public.is_(True))) or 0,
+        "indicateurs": db.execute(select(I.nom, I.periode, I.cible, I.realise, P.titre).join(P, P.id == I.projet_id)
+                                  .where(P.public.is_(True)).order_by(P.titre)).all(),
+    }
+
+
 @router.get(f"/{LANG_RE}/{{slug}}")
 def page(request: Request, lang: str, slug: str, db: Session = Depends(get_db)):
     ok_lang(lang)
@@ -138,7 +178,8 @@ def page(request: Request, lang: str, slug: str, db: Session = Depends(get_db)):
         elif flt == "actualite":
             stmt = stmt.where(M.canal == "site", M.statut == "publié")
         items = (cols, db.scalars(stmt.order_by(M.id.desc()).limit(100)).all())
-    return render(request, "page.html", page_ctx(db, lang, page=p, translated=translated, items=items))
+    impact = impact_data(db) if slug == "impact" else None
+    return render(request, "page.html", page_ctx(db, lang, page=p, translated=translated, items=items, impact=impact))
 
 
 # ------------------------------------------------------------------ formulaires

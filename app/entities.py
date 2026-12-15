@@ -21,6 +21,8 @@ class F:
     options: list[str] = field(default_factory=list)
     required: bool = False
     in_list: bool = False
+    auto: bool = False  # calculé par l'application, non saisissable
+    hidden: bool = False  # jamais affiché
 
 
 @dataclass
@@ -44,6 +46,9 @@ ENTITIES: list[Entity] = [
         F("type_adhesion", "Type d'adhésion", "choice", ["membre actif", "membre bienfaiteur", "membre d'honneur", "À CONFIRMER selon statuts"], in_list=True),
         F("cotisation_payee", "Cotisation à jour", "bool", in_list=True), F("date_adhesion", "Date d'adhésion", "date"),
         F("statut", "Statut", "choice", ["en attente de validation", "validé", "refusé", "radié"], in_list=True),
+        F("numero_adherent", "N° d'adhérent (attribué à la validation)", auto=True, in_list=True),
+        F("valide_jusqu", "Adhésion valide jusqu'au", "date", auto=True, in_list=True),
+        F("carte_token", "Jeton de carte", auto=True, hidden=True),
         F("notes", "Notes", "text")]),
     Entity("benevoles", "Bénévoles", [
         F("nom", "Nom", required=True, in_list=True), F("prenom", "Prénom", in_list=True), F("email", "E-mail", "email", in_list=True),
@@ -128,8 +133,18 @@ ENTITIES: list[Entity] = [
         F("public", "Publiable", "bool", in_list=True)], note="Les fichiers restent dans votre stockage (Drive…) : ce module en garde la référence."),
     Entity("finances", "Opérations financières", [
         F("date_operation", "Date", "date", required=True, in_list=True), F("libelle", "Libellé", required=True, in_list=True),
-        F("sens", "Sens", "choice", ["recette", "dépense"], required=True, in_list=True), F("montant", "Montant (€)", "money", required=True, in_list=True),
-        F("categorie", "Catégorie", in_list=True), F("projet_id", "Projet (n°)", "int"), F("justificatif", "Justificatif")], sensitive=True),
+        F("sens", "Sens", "choice", ["recette", "dépense"], required=True, in_list=True),
+        F("devise", "Devise", "choice", ["EUR", "USD", "ETB", "DJF", "SOS", "SLSH", "GBP", "SAR", "AED"], required=True, in_list=True),
+        F("montant_devise", "Montant dans la devise", "money", required=True, in_list=True),
+        F("taux_change", "Taux de change (1 unité = x €) — 1 pour l'euro", "rate", required=True),
+        F("date_change", "Date du taux de change", "date"),
+        F("montant", "Montant converti (€)", "money", auto=True, in_list=True),
+        F("categorie", "Catégorie", "choice", ["cotisations", "dons", "subventions", "manifestations", "achats", "transport", "salaires", "frais bancaires", "loyer", "autre"], in_list=True),
+        F("projet_id", "Projet (n°)", "int"), F("antenne_id", "Antenne (n°)", "int"),
+        F("justificatif", "Justificatif (référence de la pièce)"), F("rapprochement", "Rapproché avec le relevé bancaire", "bool"),
+        F("statut_validation", "Validation", auto=True, in_list=True), F("valide_par", "Validée par", auto=True)],
+        sensitive=True, scoped_by_antenna=True,
+        note="Au-delà du seuil de double validation, une opération doit être validée par une autre personne habilitée que celle qui l'a saisie."),
     Entity("indicateurs", "Indicateurs", [
         F("nom", "Indicateur", required=True, in_list=True), F("projet_id", "Projet (n°)", "int"), F("antenne_id", "Antenne (n°)", "int"),
         F("periode", "Période", in_list=True), F("cible", "Cible", "int", in_list=True), F("realise", "Réalisé", "int", in_list=True),
@@ -153,10 +168,11 @@ _COL = {
     "text": lambda: mapped_column(Text, default=""),
     "int": lambda: mapped_column(Integer, nullable=True),
     "money": lambda: mapped_column(Numeric(12, 2), nullable=True),
+    "rate": lambda: mapped_column(Numeric(18, 8), nullable=True),
     "date": lambda: mapped_column(Date, nullable=True),
     "bool": lambda: mapped_column(Boolean, default=False),
 }
-_PY = {"str": str, "email": str, "choice": str, "text": str, "int": int, "money": float, "date": date, "bool": bool}
+_PY = {"rate": float, "str": str, "email": str, "choice": str, "text": str, "int": int, "money": float, "date": date, "bool": bool}
 
 for _e in ENTITIES:
     ns = {

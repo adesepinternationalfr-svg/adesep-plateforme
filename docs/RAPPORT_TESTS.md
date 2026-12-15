@@ -2,7 +2,7 @@
 
 Exécution : 15 décembre 2026, Python 3.13, base SQLite temporaire, données exclusivement fictives. Commande : `pytest -q`.
 
-**Résultat : 24 tests, 24 réussis, 0 échec.**
+**Résultat : 28 tests, 28 réussis, 0 échec** (mise à jour du 16/12/2026).
 
 - ✅ test_all_pages_all_languages
 - ✅ test_statuts_complete_and_identity_honest
@@ -29,6 +29,11 @@ Exécution : 15 décembre 2026, Python 3.13, base SQLite temporaire, données ex
 - ✅ test_translation_override_from_admin
 - ✅ test_preview_password_protects_site
 
+- ✅ test_member_number_card_verification_and_contributions
+- ✅ test_multicurrency_and_double_validation
+- ✅ test_pwa_and_offline_rules
+- ✅ test_impact_page_aggregated_and_honest
+
 ## Correspondance avec la section 20 du cahier des charges
 
 | Exigence | Test |
@@ -53,3 +58,8 @@ Captures d'écran Chromium : accueil sur ordinateur (1280 px) et sur mobile (390
 
 ## Non testé à ce jour
 Envoi SMTP réel (pas de messagerie configurée), PostgreSQL Supabase (seul SQLite a été testé ; le code SQLAlchemy est indépendant du moteur), workflows GitHub Actions, déploiement Render.
+
+## Ajouts du 16/12/2026
+Carte d'adhérent (capture vérifiée), page d'impact (capture vérifiée), validation à deux personnes, conversion de devises, règles hors connexion.
+
+**Note technique :** ces ajouts modifient deux tables (membres, finances). Sur une base déjà en production, il faudra une migration ; aucune base de production n'existe encore.

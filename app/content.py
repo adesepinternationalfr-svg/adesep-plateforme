@@ -88,6 +88,9 @@ PAGES: dict[str, tuple[str, str, str, str, str]] = {
         "Seuls les partenaires ayant signé une convention avec ADESEP INTERNATIONAL figurent ici. À ce jour, aucune convention n'est publiée." + "\n\n[Proposer un partenariat](/{lang}/formulaire/partenariat)", "publie"),
     "actualites": ("Nos actualités", "infos", "", "", "publie"),
     "evenements": ("Nos événements", "infos", "", "", "publie"),
+    "impact": ("Notre impact", "transparence", "Résultats réellement obtenus, distingués des objectifs.",
+        "Les chiffres ci-dessous sont calculés automatiquement à partir des données enregistrées par l'association. Ils sont **agrégés et anonymes**. Les résultats réalisés sont toujours distingués des objectifs. Tant qu'aucune action n'a été enregistrée, les compteurs restent à zéro : nous ne publions aucun résultat qui n'a pas eu lieu.", "publie"),
+    "hors-connexion": ("Vous êtes hors connexion", "", "", "Cette page n'est pas disponible sans connexion internet. Les pages déjà consultées restent accessibles. Les formulaires ne peuvent être envoyés qu'en ligne.", "publie"),
     "publications": ("Nos publications", "infos", "", "Études, notes et plaquettes." + NOT_YET, "publie"),
     "rapports-annuels": ("Nos rapports annuels", "transparence", "",
         "Le premier rapport d'activité sera publié après la première Assemblée générale ordinaire (article 16 des statuts)." + NOT_YET, "publie"),
@@ -126,7 +129,7 @@ PROGRAM_SLUGS = {"amira-hope": "prog-amira-hope", "maila": "prog-maila", "centre
 NAV = [
     ("L'association", ["qui-sommes-nous", "notre-histoire", "vision-et-valeurs", "gouvernance", "organigramme", "statuts"]),
     ("Nos actions", ["missions", "programmes", "projets", "campagnes", "interventions", "antennes", "partenaires"]),
-    ("S'informer", ["actualites", "evenements", "publications", "rapports-annuels", "transparence", "presse", "faq"]),
+    ("S'informer", ["impact", "actualites", "evenements", "publications", "rapports-annuels", "transparence", "presse", "faq"]),
     ("Agir", ["faire-un-don", "donner-du-materiel", "adhesion", "benevolat", "recrutement", "appels-a-projets", "demander-une-aide", "proposer-un-partenariat"]),
 ]
 FOOTER_LEGAL = ["mentions-legales", "confidentialite", "protection-enfants", "cookies", "signalement", "contact"]

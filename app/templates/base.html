@@ -7,6 +7,9 @@
 <meta name="description" content="{% block desc %}{{ t('Solidarité, santé, éducation et développement durable, de Rennes à l\'Afrique de l\'Est.') }}{% endblock %}">
 {% if config.PREVIEW_PASSWORD %}<meta name="robots" content="noindex, nofollow">{% endif %}
 <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0B4F6C">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
 <link rel="stylesheet" href="/static/css/site.css">
 {% for l in LANGS %}<link rel="alternate" hreflang="{{ l }}" href="{{ config.SITE_URL }}/{{ l }}{{ path_no_lang }}">
 {% endfor %}<meta property="og:site_name" content="ADESEP INTERNATIONAL">

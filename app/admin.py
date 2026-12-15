@@ -19,8 +19,8 @@ from . import backup, config, i18n, mailer
 from .db import get_db
 from .entities import ENTITIES, ENTITY_BY_KEY, MODELS
 from .forms_def import FORM_BY_KEY, FORMS
-from .models import ApiToken, AuditLog, Outbox, Page, Submission, Translation, User, now
-from .security import (ADMIN_ROLES_REQUIRING_2FA, ROLES, audit, can, check_csrf, client_key, hash_password, hash_token,
+from .models import ApiToken, AuditLog, Cotisation, Outbox, Page, Sequence, Submission, Translation, User, now
+from .security import (ADMIN_ROLES_REQUIRING_2FA, FIN_VALIDATORS, ROLES, audit, can, check_csrf, client_key, hash_password, hash_token,
                        is_locked, new_totp_secret, password_problem, rate_limited, require, totp_uri, verify_password,
                        verify_totp)
 from .web import render
@@ -201,6 +201,16 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
         T = MODELS["taches"]
         for t in db.scalars(select(T).where(T.echeance.is_not(None), T.echeance < today, T.statut != "terminée")):
             alerts.append(f"Tâche en retard : « {t.titre} » ({t.assigne_a or 'non assignée'})")
+    if can(user, "membres"):
+        Mb = MODELS["membres"]
+        n_exp = db.scalar(select(func.count()).select_from(Mb).where(Mb.statut == "validé", Mb.valide_jusqu.is_not(None), Mb.valide_jusqu < today))
+        if n_exp:
+            alerts.append(f"{n_exp} adhésion(s) expirée(s) : cotisation à renouveler")
+    if can(user, "finances"):
+        Fi = MODELS["finances"]
+        n_val = db.scalar(select(func.count()).select_from(Fi).where(Fi.statut_validation == "à valider"))
+        if n_val:
+            alerts.append(f"{n_val} opération(s) financière(s) en attente de seconde validation")
     new_subs = db.scalar(select(func.count()).select_from(Submission).where(Submission.status == "nouveau")) if can(user, "submissions") else 0
     return arender(request, "dashboard.html", user, {"counts": counts, "subs": subs, "alerts": alerts, "new_subs": new_subs})
 
@@ -312,8 +322,8 @@ def coerce(f, v):
         return None if f.type in ("int", "money", "date") else ""
     if f.type == "int":
         return int(v)
-    if f.type == "money":
-        return Decimal(v.replace(",", ".").replace(" ", ""))
+    if f.type in ("money", "rate"):
+        return Decimal(v.replace(",", ".").replace(" ", "").replace("\u202f", ""))
     if f.type == "date":
         return date.fromisoformat(v[:10])
     if f.type == "choice" and f.options and v not in f.options:
@@ -426,6 +436,8 @@ async def entity_save(request: Request, key: str, oid: int | None, user: User, d
     require(user, key, "edit")
     vals, errors = {}, {}
     for f in e.fields:
+        if f.auto:
+            continue
         try:
             vals[f.name] = coerce(f, fd.get(f.name, "" if f.type != "bool" else False))
             if f.required and vals[f.name] in (None, ""):
@@ -444,6 +456,8 @@ async def entity_save(request: Request, key: str, oid: int | None, user: User, d
         for k, v in vals.items():
             setattr(obj, k, v)
         action = "modification"
+    db.flush()
+    after_save(db, key, obj, user)
     db.commit()
     audit(db, user.email, action, f"{key}#{obj.id}", request=request)
     if key == "taches" and obj.assigne_a and fd.get("notify"):
@@ -717,3 +731,125 @@ async def tokens_save(request: Request, user: User = Depends(current_user), db: 
         audit(db, user.email, "jeton_cree", fd.get("name") or "", request=request)
         request.session["new_token"] = tok
     return redirect("/admin/api")
+
+
+# ------------------------------------------------------------------ règles métier après enregistrement
+
+def next_seq(db: Session, name: str) -> int:
+    seq = db.get(Sequence, name)
+    if not seq:
+        seq = Sequence(name=name, value=0)
+        db.add(seq)
+        db.flush()
+    seq.value += 1
+    db.flush()
+    return seq.value
+
+
+def after_save(db: Session, key: str, obj, user: User):
+    if key == "membres" and obj.statut == "validé" and not obj.numero_adherent:
+        year = date.today().year
+        obj.numero_adherent = f"ADS-M-{year}-{next_seq(db, f'membre-{year}'):04d}"
+        obj.carte_token = secrets.token_urlsafe(18)
+        obj.valide_jusqu = obj.valide_jusqu or date(year, 12, 31)
+    if key == "finances":
+        rate = Decimal("1") if obj.devise == "EUR" else Decimal(str(obj.taux_change or 0))
+        if obj.devise == "EUR":
+            obj.taux_change = Decimal("1")
+        new_amount = (Decimal(str(obj.montant_devise or 0)) * rate).quantize(Decimal("0.01"))
+        changed = obj.montant is None or Decimal(str(obj.montant)) != new_amount
+        obj.montant = new_amount
+        if changed or not obj.statut_validation:
+            if abs(new_amount) >= Decimal(str(config.FIN_DOUBLE_VALIDATION_EUR)):
+                obj.statut_validation, obj.valide_par = "à valider", ""
+            else:
+                obj.statut_validation, obj.valide_par = "sous le seuil", ""
+
+
+@router.post("/finances/{oid}/valider")
+async def finance_validate(request: Request, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "finances", "edit")
+    await form_data(request)
+    F_ = MODELS["finances"]
+    obj = db.scalar(scoped(select(F_).where(F_.id == oid), F_, ENTITY_BY_KEY["finances"], user))
+    if not obj:
+        raise HTTPException(404)
+    if user.role not in FIN_VALIDATORS:
+        raise HTTPException(403, "Votre rôle ne permet pas de valider une opération.")
+    if obj.created_by == user.email:
+        request.session["flash"] = "Double validation : l'opération doit être validée par une autre personne que celle qui l'a saisie."
+        return redirect(f"/admin/m/finances/{oid}")
+    obj.statut_validation, obj.valide_par = "validé", user.email
+    db.commit()
+    audit(db, user.email, "validation_financiere", f"finances#{oid}", f"{obj.montant} €", request)
+    return redirect(f"/admin/m/finances/{oid}")
+
+
+# ------------------------------------------------------------------ adhérents : cotisations, carte, attestation
+
+def member_or_404(db, oid):
+    M = MODELS["membres"]
+    m = db.get(M, oid)
+    if not m:
+        raise HTTPException(404)
+    return m
+
+
+@router.get("/membres/{oid}/cotisations")
+def cotisations(request: Request, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "cotisations")
+    m = member_or_404(db, oid)
+    rows = db.scalars(select(Cotisation).where(Cotisation.membre_id == oid).order_by(Cotisation.annee.desc())).all()
+    return arender(request, "cotisations.html", user, {"m": m, "rows": rows, "year": date.today().year})
+
+
+@router.post("/membres/{oid}/cotisations")
+async def cotisation_add(request: Request, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "cotisations", "edit")
+    fd = await form_data(request)
+    m = member_or_404(db, oid)
+    try:
+        annee = int(fd.get("annee"))
+        montant = Decimal((fd.get("montant") or "").replace(",", "."))
+        paid = date.fromisoformat(fd.get("date_paiement"))
+        if not 2026 <= annee <= 2100 or montant < 0:
+            raise ValueError
+    except (TypeError, ValueError, InvalidOperation):
+        request.session["flash"] = "Année, montant ou date invalide."
+        return redirect(f"/admin/membres/{oid}/cotisations")
+    db.add(Cotisation(membre_id=oid, annee=annee, montant=montant, devise=(fd.get("devise") or "EUR")[:5], date_paiement=paid,
+                      mode=(fd.get("mode") or "")[:40], reference=(fd.get("reference") or "")[:120], created_by=user.email))
+    end = date(annee, 12, 31)
+    if not m.valide_jusqu or m.valide_jusqu < end:
+        m.valide_jusqu = end
+    if annee >= date.today().year:
+        m.cotisation_payee = True
+    db.commit()
+    audit(db, user.email, "cotisation", f"membres#{oid}", f"{annee} : {montant}", request)
+    return redirect(f"/admin/membres/{oid}/cotisations")
+
+
+def _qr_svg(data: str) -> Markup:
+    img = qrcode.make(data, image_factory=qrcode.image.svg.SvgPathImage, box_size=6, border=2)
+    return Markup(img.to_string(encoding="unicode"))
+
+
+@router.get("/membres/{oid}/carte")
+def member_card(request: Request, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "membres")
+    m = member_or_404(db, oid)
+    if not m.numero_adherent or not m.carte_token:
+        raise HTTPException(400, "La carte n'est disponible qu'après validation de l'adhésion.")
+    audit(db, user.email, "carte_adherent", f"membres#{oid}", request=request)
+    return arender(request, "member_card.html", user, {"m": m, "qr": _qr_svg(f"{config.SITE_URL}/verif/{m.carte_token}"),
+                                                         "valid": m.valide_jusqu and m.valide_jusqu >= date.today()})
+
+
+@router.get("/membres/{oid}/attestation")
+def member_attestation(request: Request, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "membres")
+    m = member_or_404(db, oid)
+    if not m.numero_adherent:
+        raise HTTPException(400, "Attestation disponible après validation de l'adhésion.")
+    audit(db, user.email, "attestation_adhesion", f"membres#{oid}", request=request)
+    return arender(request, "member_attestation.html", user, {"m": m, "today": date.today(), "qr": _qr_svg(f"{config.SITE_URL}/verif/{m.carte_token}")})

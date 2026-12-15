@@ -44,3 +44,12 @@ Administration → Sauvegarde → Télécharger : à conserver dans un dossier �
 - Saisir des diagnostics, des traitements ou des documents médicaux.
 - Publier une photo identifiable d'enfant sans autorisation écrite.
 - Inscrire un numéro RNA ou SIRET avant réception du document officiel (variables `RNA_NUMBER` et `SIRET_NUMBER`).
+
+## Adhérents (nouveau)
+- Passer la fiche au statut **validé** attribue automatiquement le numéro `ADS-M-AAAA-NNNN`, une validité au 31 décembre et un jeton de carte.
+- **Cotisations** : enregistrer chaque paiement (année, montant, devise, date, mode, référence). Payer une année prolonge la validité jusqu'au 31 décembre de cette année.
+- **Carte d'adhérent** et **attestation** : à imprimer ou enregistrer en PDF depuis le navigateur. Le QR code ouvre `/verif/…`, qui n'affiche que le numéro et la validité.
+
+## Finances (nouveau)
+- Saisir le montant **dans sa devise** avec le taux de change du jour et sa date ; le montant en euros est calculé.
+- Au-delà de 1 000 € (variable `FIN_DOUBLE_VALIDATION_EUR`), l'opération est « à valider » : une **autre personne** (président, trésorier, directeur exécutif) doit la valider.

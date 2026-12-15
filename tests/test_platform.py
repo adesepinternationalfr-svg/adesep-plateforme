@@ -410,3 +410,88 @@ def test_preview_password_protects_site():
         assert c.get("/health").status_code == 200
     finally:
         config.PREVIEW_PASSWORD = ""
+
+
+# ------------------------------------------------------------------ phase 3 : adhérents, finances, PWA, impact
+
+def test_member_number_card_verification_and_contributions():
+    adm = login("adh@example.org", "president")
+    r = admin_post(adm, "/admin/m/membres/nouveau", {"nom": "Carte", "prenom": "Test", "email": "c@example.org", "type_adhesion": "membre actif",
+                                                     "statut": "en attente de validation"})
+    mid = int(r.headers["location"].rsplit("/", 1)[1])
+    assert adm.get(f"/admin/membres/{mid}/carte").status_code == 400  # pas de carte avant validation
+    admin_post(adm, f"/admin/m/membres/{mid}", {"nom": "Carte", "prenom": "Test", "statut": "validé", "type_adhesion": "membre actif",
+                                                "numero_adherent": "PIRATE-1"})  # champ auto : ignoré
+    M = MODELS["membres"]
+    with SessionLocal() as db:
+        m = db.get(M, mid)
+        assert re.fullmatch(r"ADS-M-\d{4}-\d{4}", m.numero_adherent) and m.carte_token and m.valide_jusqu
+        token, numero = m.carte_token, m.numero_adherent
+    card = adm.get(f"/admin/membres/{mid}/carte").text
+    assert numero in card and "<svg" in card
+    assert "Attestation d" in adm.get(f"/admin/membres/{mid}/attestation").text
+    pub = TestClient(app).get(f"/verif/{token}").text
+    assert "Adhésion valide" in pub and numero in pub and "Carte" not in pub.split("<main")[1] and "c@example.org" not in pub
+    assert "Carte inconnue" in TestClient(app).get("/verif/faux-jeton-inexistant-123").text
+    # cotisation pour l'année suivante → validité prolongée
+    from datetime import date
+    nxt = date.today().year + 1
+    admin_post(adm, f"/admin/membres/{mid}/cotisations", {"annee": str(nxt), "montant": "20", "devise": "EUR", "date_paiement": date.today().isoformat(), "mode": "virement"})
+    with SessionLocal() as db:
+        assert db.get(M, mid).valide_jusqu == date(nxt, 12, 31)
+    assert "20.00 EUR" in adm.get(f"/admin/membres/{mid}/cotisations").text
+    # un bénévole ne voit pas les cotisations
+    assert login("bv2@example.org", "benevole").get(f"/admin/membres/{mid}/cotisations").status_code == 403
+
+
+def test_multicurrency_and_double_validation():
+    t = login("treso2@example.org", "tresorier")
+    r = admin_post(t, "/admin/m/finances/nouveau", {"date_operation": "2026-12-10", "libelle": "Achat fauteuils Hargeisa", "sens": "dépense",
+                                                    "devise": "USD", "montant_devise": "2000", "taux_change": "0,92", "date_change": "2026-12-10", "categorie": "achats"})
+    fid = int(r.headers["location"].rsplit("/", 1)[1])
+    F_ = MODELS["finances"]
+    with SessionLocal() as db:
+        f = db.get(F_, fid)
+        assert float(f.montant) == 1840.00 and float(f.taux_change) == 0.92 and f.statut_validation == "à valider"
+    # le saisissant ne peut pas valider sa propre opération
+    admin_post(t, f"/admin/finances/{fid}/valider", {})
+    with SessionLocal() as db:
+        assert db.get(F_, fid).statut_validation == "à valider"
+    # une autre personne habilitée valide
+    p = login("pres-fin@example.org", "president")
+    admin_post(p, f"/admin/finances/{fid}/valider", {})
+    with SessionLocal() as db:
+        f = db.get(F_, fid)
+        assert f.statut_validation == "validé" and f.valide_par == "pres-fin@example.org"
+    # petite opération en euros : sous le seuil, taux forcé à 1
+    r = admin_post(t, "/admin/m/finances/nouveau", {"date_operation": "2026-12-11", "libelle": "Timbres", "sens": "dépense", "devise": "EUR",
+                                                    "montant_devise": "12,50", "taux_change": "3"})
+    with SessionLocal() as db:
+        f = db.get(F_, int(r.headers["location"].rsplit("/", 1)[1]))
+        assert float(f.montant) == 12.50 and float(f.taux_change) == 1 and f.statut_validation == "sous le seuil"
+    # un coordinateur n'a pas accès aux finances
+    assert login("coord@example.org", "coordinateur").get("/admin/m/finances").status_code == 403
+    admin_post(t, "/admin/m/finances/nouveau", {"date_operation": "2026-12-12", "libelle": "Loyer", "sens": "dépense", "devise": "EUR", "montant_devise": "1500", "taux_change": "1"})
+    assert "seconde validation" in p.get("/admin/").text  # alerte au tableau de bord
+
+
+def test_pwa_and_offline_rules(client):
+    m = client.get("/manifest.webmanifest")
+    assert m.status_code == 200 and '"display": "standalone"' in m.text
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and "admin|api|verif" in sw.text and "formulaire" in sw.text
+    assert client.get("/static/img/icon-512.png").status_code == 200
+    assert 'rel="manifest"' in client.get("/fr/").text
+    assert client.get("/fr/hors-connexion").status_code == 200
+
+
+def test_impact_page_aggregated_and_honest(client):
+    html = client.get("/fr/impact").text
+    assert "bénévoles actifs" in html and "non publié sous 5" in html  # moins de 5 bénéficiaires : non publié
+    Bn = MODELS["beneficiaires"]
+    with SessionLocal() as db:
+        for i in range(5):
+            db.add(Bn(code=f"BEN-TEST-{i}", statut="suivi"))
+        db.commit()
+    html = client.get("/fr/impact").text
+    assert "non publié sous 5" not in html and "BEN-TEST" not in html

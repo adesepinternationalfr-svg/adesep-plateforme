@@ -1,6 +1,6 @@
 # État réel des fonctionnalités — cahier des charges V2.0 (42 sections)
 
-État au 15 décembre 2026. Légende : **OT** opérationnelle et testée (test automatisé) · **DNT** développée, non testée · **ED** en développement · **AC** en attente de connexion (compte ou service à ouvrir par l'association) · **AJ** en attente de validation juridique · **IF** intégration future.
+État au 16 décembre 2026 (mise à jour : sections 25, 30, 36 et 38). Légende : **OT** opérationnelle et testée (test automatisé) · **DNT** développée, non testée · **ED** en développement · **AC** en attente de connexion (compte ou service à ouvrir par l'association) · **AJ** en attente de validation juridique · **IF** intégration future.
 
 ## Phase 1 — Site institutionnel, identité, multilingue, formulaires
 
@@ -41,16 +41,21 @@
 | Fonctionnalité | Section | État |
 |---|---|---|
 | Espaces personnels (adhérents, bénévoles, donateurs, partenaires, salariés…) | 24 | ED |
-| Numéro d'adhérent, carte QR sans donnée sensible, cotisations, renouvellement, convocations, votes, attestations, registre | 25 | ED |
+| Numéro d'adhérent attribué à la validation, carte avec QR (page de vérification sans donnée personnelle), historique des cotisations, prolongation de validité, attestation imprimable, alerte d'adhésions expirées | 25 | OT |
+| Convocations aux AG, votes, procès-verbaux, registre des membres | 25 | ED |
 | Dossiers humanitaires avec circuit complet (réception → clôture) | 26 | ED (fiche bénéficiaire sans donnée médicale : OT) |
 | Coordination médicale internationale | 27 | AJ (AIPD + hébergeur certifié HDS avant toute donnée médicale) |
-| Comptabilité multidevise (EUR, USD, ETB, DJF), taux et date de change, double validation, rapprochement bancaire | 30 | ED (opérations simples en EUR : OT) |
+| Multidevise (EUR, USD, ETB, DJF, SOS, SLSH, GBP, SAR, AED), taux et date de change conservés, conversion automatique en euros | 30 | OT |
+| Double validation au-delà d'un seuil (1 000 € par défaut, réglable), par une autre personne habilitée ; alerte au tableau de bord | 30 | OT |
+| Indicateur de rapprochement bancaire ; budgets par antenne (champ antenne) | 30 | DNT |
+| Factures, trésorerie, bilan, export comptable pour l'expert-comptable | 30 | ED |
 | Collecte d'invendus et économie circulaire | 31 | ED (stocks : OT) |
 | Logistique internationale et douanes : palettes, conteneurs, devis, assurance | 32 | ED (expéditions de base : OT) |
 | Ressources humaines | 33 | ED |
 | Gouvernance des antennes et calendrier d'obligations par pays | 34 | ED |
 | Protection, éthique, registre des risques, incidents | 39 | ED (signalement confidentiel : OT) |
-| Tableaux d'impact publics (réalisé ou prévisionnel) | 38 | ED |
+| Page publique « Notre impact » : chiffres agrégés et anonymes, réalisé distinct de l'objectif, bénéficiaires non publiés en dessous de 5 | 38 | OT |
+| Délais de traitement, satisfaction des bénéficiaires, rapports anonymisés | 38 | ED |
 
 ## Phase 4 — Automatisations, moteur de veille, intégrations, mobile
 
@@ -59,7 +64,8 @@
 | Moteur de veille des financements (source, critères, montant, date limite, date de vérification, dédoublonnage) | 28 | ED (base des financeurs et des appels : OT) |
 | Assistant de montage de projets et modèles | 29 | IF (sans abonnement IA obligatoire) |
 | Google Drive, Gmail, Calendar, WhatsApp, SMS, HelloAsso, Stripe, réseaux sociaux, signature électronique | 35 | AC / IF |
-| Application installable (PWA) et saisie hors connexion | 36 | ED |
+| Application installable (PWA : manifeste, icônes, service worker) ; pages publiques consultables hors connexion ; administration et formulaires jamais mis en cache | 36 | OT (installation sur téléphone : à vérifier après mise en ligne en HTTPS) |
+| Saisie hors connexion avec synchronisation | 36 | ED |
 | Carte interactive (jamais de localisation de bénéficiaire) | 37 | ED |
 | Automatisations configurables avec validation humaine | 40 | ED |
 
@@ -67,7 +73,7 @@
 
 | Élément | État |
 |---|---|
-| 24 tests automatisés (tous réussis) | OT |
+| 28 tests automatisés (tous réussis) | OT |
 | Rapport de sécurité | Fourni (docs/SECURITE.md) |
 | Déploiement privé (Render + Supabase, UE) | AC : comptes à créer par l'association |
 | Nom de domaine | AC : disponibilité non vérifiable automatiquement, achat soumis à votre accord |

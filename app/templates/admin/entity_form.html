@@ -4,18 +4,23 @@
 {% set ro = not can(user, e.key, 'edit') %}
 <form method="post" class="form" action="/admin/m/{{ e.key }}/{{ obj.id if obj else 'nouveau' }}"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="grid2">
-{% for f in e.fields %}{% set v = (values[f.name] if values is defined and f.name in values else (obj[f.name] if obj else none)) %}
+{% for f in e.fields if not f.hidden %}{% set v = (values[f.name] if values is defined and f.name in values else (obj[f.name] if obj else none)) %}
+{% if f.auto %}<div class="field"><label>{{ f.label }}</label><p class="mono">{% if obj and obj[f.name] is not none and obj[f.name] != '' %}{{ obj[f.name].strftime('%d/%m/%Y') if f.type=='date' else obj[f.name] }}{% else %}—{% endif %}</p></div>{% else %}
 <div class="field {{ 'has-error' if errors.get(f.name) }}{% if f.type=='text' %} full{% endif %}">
 {% if f.type=='bool' %}<label class="check"><input type="checkbox" name="{{ f.name }}" {% if v and v != 'off' %}checked{% endif %} {% if ro %}disabled{% endif %}> {{ f.label }}</label>
 {% else %}<label for="f_{{ f.name }}">{{ f.label }}{% if f.required %} *{% endif %}</label>
 {% if f.type=='text' %}<textarea id="f_{{ f.name }}" name="{{ f.name }}" rows="4" {% if ro %}readonly{% endif %}>{{ v if v is not none }}</textarea>
 {% elif f.type=='choice' %}<select id="f_{{ f.name }}" name="{{ f.name }}" {% if ro %}disabled{% endif %}><option value="">—</option>{% for o in f.options %}<option {% if v==o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
 {% else %}<input id="f_{{ f.name }}" name="{{ f.name }}" value="{{ (v.isoformat() if f.type=='date' and v and v is not string else v) if v is not none }}" type="{{ {'date':'date','email':'email','int':'number'}.get(f.type,'text') }}" {% if f.type=='money' %}inputmode="decimal"{% endif %} {% if ro %}readonly{% endif %}>{% endif %}
-{% endif %}{% if errors.get(f.name) %}<p class="error">{{ errors[f.name] }}</p>{% endif %}</div>
+{% endif %}{% if errors.get(f.name) %}<p class="error">{{ errors[f.name] }}</p>{% endif %}</div>{% endif %}
 {% endfor %}</div>
 {% if e.key=='taches' %}<label class="check"><input type="checkbox" name="notify"> Prévenir la personne assignée par e-mail</label>{% endif %}
 {% if not ro %}<p class="toolbar"><button class="btn" name="action" value="enregistrer">Enregistrer</button>
 {% if obj and can(user,e.key,'delete') %}<button class="btn danger" name="action" value="supprimer" data-confirm="Supprimer définitivement cet enregistrement ?">Supprimer</button>{% endif %}</p>{% endif %}
 </form>
+{% if obj and e.key == 'membres' %}<p class="toolbar">
+{% if can(user,'cotisations') %}<a class="btn small sec" href="/admin/membres/{{ obj.id }}/cotisations">Cotisations</a>{% endif %}
+{% if obj.numero_adherent %}<a class="btn small sec" href="/admin/membres/{{ obj.id }}/carte">Carte d'adhérent</a><a class="btn small sec" href="/admin/membres/{{ obj.id }}/attestation">Attestation d'adhésion</a>{% else %}<span class="small">Carte et attestation disponibles après passage au statut « validé ».</span>{% endif %}</p>{% endif %}
+{% if obj and e.key == 'finances' and obj.statut_validation == 'à valider' %}<form method="post" action="/admin/finances/{{ obj.id }}/valider" class="toolbar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small">Valider cette opération (seconde validation)</button><span class="small">Saisie par {{ obj.created_by }} — doit être validée par une autre personne.</span></form>{% endif %}
 {% if obj %}<p class="small">Créé le {{ obj.created_at.strftime('%d/%m/%Y') }} par {{ obj.created_by }} · modifié le {{ obj.updated_at.strftime('%d/%m/%Y %H:%M') }}</p>{% endif %}
 <p><a href="/admin/m/{{ e.key }}">← Retour à la liste</a></p>{% endblock %}

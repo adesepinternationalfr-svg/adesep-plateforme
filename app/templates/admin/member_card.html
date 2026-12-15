@@ -1,0 +1,11 @@
+{% extends "admin/abase.html" %}{% block title %}Carte d'adhérent{% endblock %}
+{% block content %}<p class="noprint toolbar"><a class="btn small sec" href="/admin/m/membres/{{ m.id }}">← Fiche</a> <span class="small">Imprimer ou « Enregistrer en PDF » depuis le navigateur.</span></p>
+<div class="mcard">
+  <div class="mcard-head"><img src="/static/img/logo.svg" alt="" width="40" height="40"><div><strong>ADESEP INTERNATIONAL</strong><br><span>Carte d'adhérent</span></div></div>
+  <div class="mcard-body"><div><p class="mcard-name">{{ m.prenom }} {{ m.nom }}</p>
+    <p>N° <strong class="mono">{{ m.numero_adherent }}</strong></p>
+    <p>{{ (m.type_adhesion or 'membre')|capitalize }}</p>
+    <p>Valide jusqu'au <strong>{{ m.valide_jusqu.strftime('%d/%m/%Y') }}</strong>{% if not valid %} — <strong class="error">expirée</strong>{% endif %}</p></div>
+    <div class="qr-s">{{ qr }}</div></div>
+  <p class="small">Le QR code renvoie vers une page de vérification qui n'affiche que le numéro et la validité de l'adhésion.</p>
+</div>{% endblock %}

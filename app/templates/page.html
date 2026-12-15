@@ -9,6 +9,20 @@
   {% if page.summary %}<p class="lead"{% if not translated %} lang="fr"{% endif %}>{{ page.summary }}</p>{% endif %}
   <div class="prose"{% if not translated %} lang="fr" dir="ltr"{% endif %}>{{ md(page.body) }}</div>
 
+  {% if impact %}
+  <div class="kpis">
+    <div class="kpi"><b>{{ impact.benevoles }}</b>bénévoles actifs</div>
+    <div class="kpi"><b>{{ impact.beneficiaires if impact.beneficiaires is not none else "—" }}</b>personnes accompagnées{% if impact.beneficiaires is none %} <span class="small">(non publié sous 5, pour protéger l'anonymat)</span>{% endif %}</div>
+    <div class="kpi"><b>{{ impact.materiel }}</b>articles de matériel distribués</div>
+    <div class="kpi"><b>{{ "{:,.0f}".format(impact.collecte|float).replace(",", " ") }} €</b>collectés (campagnes publiques){% if impact.objectif %} sur un objectif de {{ "{:,.0f}".format(impact.objectif|float).replace(",", " ") }} €{% endif %}</div>
+  </div>
+  <h2>Projets par statut</h2>
+  {% if impact.projets %}<ul>{% for st, n in impact.projets %}<li>{{ st or "non renseigné" }} : {{ n }}</li>{% endfor %}</ul>{% else %}<p class="empty">{{ t("Aucun élément publié pour le moment.") }}</p>{% endif %}
+  <h2>Indicateurs des projets publics</h2>
+  {% if impact.indicateurs %}<div class="tblwrap"><table class="tbl"><tr><th>Projet</th><th>Indicateur</th><th>Période</th><th>Objectif (prévisionnel)</th><th>Réalisé</th></tr>
+  {% for nom, per, cible, real, titre in impact.indicateurs %}<tr><td>{{ titre }}</td><td>{{ nom }}</td><td>{{ per }}</td><td>{{ cible if cible is not none else "—" }}</td><td>{{ real if real is not none else "non mesuré" }}</td></tr>{% endfor %}</table></div>
+  {% else %}<p class="empty">{{ t("Aucun élément publié pour le moment.") }}</p>{% endif %}
+  {% endif %}
   {% if items is not none %}
     {% set cols, rows = items %}
     {% if rows %}
