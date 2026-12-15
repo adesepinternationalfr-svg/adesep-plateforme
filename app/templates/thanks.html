@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Demande enregistrée") }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page narrow">
+  <h1>{{ t("Demande enregistrée") }}</h1>
+  <p class="lead">{{ t("Merci. Votre demande a bien été enregistrée.") }}</p>
+  <div class="refbox" role="status"><span>{{ t("Votre numéro de référence") }}</span><strong>{{ ref }}</strong></div>
+  <p>{{ t("Conservez-le : il vous sera demandé pour tout suivi.") }}</p>
+  <p class="small">{{ t("Un accusé de réception vous est envoyé par e-mail lorsque la messagerie de l'association est active.") }}</p>
+  {% if form.note %}<p class="notice warn">{{ t(form.note) }}</p>{% endif %}
+  <p><a href="/{{ lang }}/">{{ t("Retour à l'accueil") }}</a></p>
+</div>
+{% endblock %}

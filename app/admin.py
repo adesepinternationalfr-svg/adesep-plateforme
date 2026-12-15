@@ -1,0 +1,719 @@
+"""Espace de gestion privé."""
+import csv
+import io
+import json
+import secrets
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+
+import qrcode
+import qrcode.image.svg
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response, StreamingResponse
+from markupsafe import Markup
+from openpyxl import Workbook
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.orm import Session
+
+from . import backup, config, i18n, mailer
+from .db import get_db
+from .entities import ENTITIES, ENTITY_BY_KEY, MODELS
+from .forms_def import FORM_BY_KEY, FORMS
+from .models import ApiToken, AuditLog, Outbox, Page, Submission, Translation, User, now
+from .security import (ADMIN_ROLES_REQUIRING_2FA, ROLES, audit, can, check_csrf, client_key, hash_password, hash_token,
+                       is_locked, new_totp_secret, password_problem, rate_limited, require, totp_uri, verify_password,
+                       verify_totp)
+from .web import render
+
+router = APIRouter(prefix="/admin")
+STATUSES = ["nouveau", "en cours", "en attente de réponse", "traité", "refusé", "archivé"]
+
+
+def redirect(url: str):
+    return RedirectResponse(url, status_code=303)
+
+
+class Redirect(Exception):
+    def __init__(self, url):
+        self.url = url
+
+
+def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    uid = request.session.get("uid")
+    user = db.get(User, uid) if uid else None
+    if not user or not user.active:
+        request.session.pop("uid", None)
+        raise Redirect("/admin/connexion")
+    if user.must_change_password and request.url.path != "/admin/mot-de-passe":
+        raise Redirect("/admin/mot-de-passe")
+    if user.role in ADMIN_ROLES_REQUIRING_2FA and not user.totp_enabled and request.url.path not in ("/admin/2fa/activer", "/admin/mot-de-passe"):
+        raise Redirect("/admin/2fa/activer")
+    return user
+
+
+def arender(request, name, user, ctx=None, status=200):
+    c = {"user": user, "ENTITIES": ENTITIES, "FORMS": FORMS}
+    c.update(ctx or {})
+    return render(request, f"admin/{name}", c, status=status, lang="fr")
+
+
+async def form_data(request: Request) -> dict:
+    fd = await request.form()
+    check_csrf(request, fd.get("csrf"))
+    return fd
+
+
+# ------------------------------------------------------------------ connexion
+
+@router.get("/connexion")
+def login_page(request: Request):
+    return render(request, "admin/login.html", {"error": ""}, lang="fr")
+
+
+@router.post("/connexion")
+async def login(request: Request, db: Session = Depends(get_db)):
+    fd = await form_data(request)
+    email = (fd.get("email") or "").strip().lower()
+    pw = fd.get("password") or ""
+    generic = "Identifiants incorrects ou compte verrouillé."
+    if rate_limited(db, "login", client_key(request), 20, 15):
+        return render(request, "admin/login.html", {"error": "Trop de tentatives. Réessayez dans 15 minutes."}, status=429, lang="fr")
+    user = db.scalar(select(User).where(User.email == email))
+    if not user or not user.active or is_locked(user) or not verify_password(pw, user.password_hash):
+        if user and not is_locked(user):
+            user.failed_logins += 1
+            if user.failed_logins >= config.LOGIN_MAX_ATTEMPTS:
+                user.locked_until = now() + timedelta(minutes=config.LOGIN_LOCK_MINUTES)
+                user.failed_logins = 0
+            db.commit()
+        audit(db, email, "connexion_echec", request=request)
+        return render(request, "admin/login.html", {"error": generic}, status=401, lang="fr")
+    user.failed_logins = 0
+    db.commit()
+    request.session.clear()
+    if user.totp_enabled:
+        request.session["pending_uid"] = user.id
+        return redirect("/admin/2fa")
+    request.session["uid"] = user.id
+    user.last_login = now()
+    db.commit()
+    audit(db, email, "connexion", request=request)
+    return redirect("/admin/")
+
+
+@router.get("/2fa")
+def twofa_page(request: Request):
+    if not request.session.get("pending_uid"):
+        return redirect("/admin/connexion")
+    return render(request, "admin/twofa.html", {"error": ""}, lang="fr")
+
+
+@router.post("/2fa")
+async def twofa(request: Request, db: Session = Depends(get_db)):
+    fd = await form_data(request)
+    uid = request.session.get("pending_uid")
+    user = db.get(User, uid) if uid else None
+    if not user:
+        return redirect("/admin/connexion")
+    if rate_limited(db, "2fa", str(uid), 10, 15) or not verify_totp(user.totp_secret, fd.get("code", "")):
+        audit(db, user.email, "2fa_echec", request=request)
+        return render(request, "admin/twofa.html", {"error": "Code invalide."}, status=401, lang="fr")
+    request.session.clear()
+    request.session["uid"] = user.id
+    user.last_login = now()
+    db.commit()
+    audit(db, user.email, "connexion", detail="avec 2FA", request=request)
+    return redirect("/admin/")
+
+
+@router.get("/2fa/activer")
+def twofa_setup_page(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not user.totp_secret or not user.totp_enabled:
+        if not user.totp_secret:
+            user.totp_secret = new_totp_secret()
+            db.commit()
+    img = qrcode.make(totp_uri(user), image_factory=qrcode.image.svg.SvgPathImage, box_size=8)
+    svg = img.to_string(encoding="unicode")
+    return arender(request, "twofa_setup.html", user, {"qr": Markup(svg), "secret": user.totp_secret, "error": ""})
+
+
+@router.post("/2fa/activer")
+async def twofa_setup(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    fd = await form_data(request)
+    if not verify_totp(user.totp_secret, fd.get("code", "")):
+        img = qrcode.make(totp_uri(user), image_factory=qrcode.image.svg.SvgPathImage, box_size=8)
+        return arender(request, "twofa_setup.html", user, {"qr": Markup(img.to_string(encoding="unicode")), "secret": user.totp_secret, "error": "Code invalide, réessayez."}, 400)
+    user.totp_enabled = True
+    db.commit()
+    audit(db, user.email, "2fa_activee", request=request)
+    return redirect("/admin/")
+
+
+@router.get("/mot-de-passe")
+def pw_page(request: Request, user: User = Depends(current_user)):
+    return arender(request, "password.html", user, {"error": ""})
+
+
+@router.post("/mot-de-passe")
+async def pw_change(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    fd = await form_data(request)
+    if not verify_password(fd.get("current", ""), user.password_hash):
+        return arender(request, "password.html", user, {"error": "Mot de passe actuel incorrect."}, 400)
+    new = fd.get("new", "")
+    prob = password_problem(new) or ("Les deux mots de passe diffèrent." if new != fd.get("confirm") else "")
+    if prob:
+        return arender(request, "password.html", user, {"error": prob}, 400)
+    user.password_hash, user.must_change_password = hash_password(new), False
+    db.commit()
+    audit(db, user.email, "mot_de_passe_modifie", request=request)
+    return redirect("/admin/")
+
+
+@router.post("/deconnexion")
+async def logout(request: Request, db: Session = Depends(get_db)):
+    await form_data(request)
+    request.session.clear()
+    return redirect("/admin/connexion")
+
+
+# ------------------------------------------------------------------ tableau de bord
+
+@router.get("/")
+def dashboard(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    counts = {}
+    for e in ENTITIES:
+        if can(user, e.key):
+            counts[e.key] = db.scalar(select(func.count()).select_from(MODELS[e.key]))
+    subs = []
+    if can(user, "submissions"):
+        stmt = select(Submission).order_by(Submission.id.desc()).limit(10)
+        if not can(user, "confidential"):
+            stmt = stmt.where(Submission.confidential.is_(False))
+        subs = db.scalars(stmt).all()
+    alerts = []
+    today = date.today()
+    if can(user, "subventions"):
+        S = MODELS["subventions"]
+        for s in db.scalars(select(S).where(S.date_limite.is_not(None), S.date_limite >= today, S.date_limite <= today + timedelta(days=30),
+                                            S.statut.notin_(["déposé", "accordé", "refusé", "convention signée"]))):
+            alerts.append(f"Appel « {s.intitule} » : date limite le {s.date_limite:%d/%m/%Y}")
+    if can(user, "taches"):
+        T = MODELS["taches"]
+        for t in db.scalars(select(T).where(T.echeance.is_not(None), T.echeance < today, T.statut != "terminée")):
+            alerts.append(f"Tâche en retard : « {t.titre} » ({t.assigne_a or 'non assignée'})")
+    new_subs = db.scalar(select(func.count()).select_from(Submission).where(Submission.status == "nouveau")) if can(user, "submissions") else 0
+    return arender(request, "dashboard.html", user, {"counts": counts, "subs": subs, "alerts": alerts, "new_subs": new_subs})
+
+
+# ------------------------------------------------------------------ demandes reçues
+
+def sub_query(user, ftype=None, status=None, q=None):
+    stmt = select(Submission)
+    if not can(user, "confidential"):
+        stmt = stmt.where(Submission.confidential.is_(False))
+    if ftype:
+        stmt = stmt.where(Submission.form_type == ftype)
+    if status:
+        stmt = stmt.where(Submission.status == status)
+    if q:
+        stmt = stmt.where(or_(Submission.reference.ilike(f"%{q}%"), Submission.email.ilike(f"%{q}%")))
+    return stmt.order_by(Submission.id.desc())
+
+
+@router.get("/demandes")
+def submissions(request: Request, type: str = "", status: str = "", q: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions")
+    rows = db.scalars(sub_query(user, type, status, q).limit(500)).all()
+    return arender(request, "submissions.html", user, {"rows": rows, "ftype": type, "status": status, "q": q, "STATUSES": STATUSES, "FORM_BY_KEY": FORM_BY_KEY})
+
+
+@router.get("/demandes/export.{fmt}")
+def submissions_export(request: Request, fmt: str, type: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions", "export")
+    rows = db.scalars(sub_query(user, type)).all()
+    keys = sorted({k for r in rows for k in (r.data or {}).keys()})
+    header = ["reference", "formulaire", "statut", "date", "email", "assigne_a"] + keys
+    data = [[r.reference, r.form_type, r.status, r.created_at.strftime("%Y-%m-%d %H:%M"), r.email, r.assigned_to]
+            + [", ".join(v) if isinstance(v := (r.data or {}).get(k, ""), list) else v for k in keys] for r in rows]
+    audit(db, user.email, "export", "demandes", f"{len(rows)} lignes {fmt}", request)
+    return tabular(f"demandes_{type or 'toutes'}", header, data, fmt)
+
+
+@router.get("/demandes/{sid}")
+def submission(request: Request, sid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions")
+    s = db.get(Submission, sid)
+    if not s or (s.confidential and not can(user, "confidential")):
+        raise HTTPException(404)
+    audit(db, user.email, "consultation", s.reference, request=request)
+    users = db.scalars(select(User).where(User.active.is_(True))).all()
+    return arender(request, "submission.html", user, {"s": s, "form": FORM_BY_KEY.get(s.form_type), "STATUSES": STATUSES, "users": users})
+
+
+@router.post("/demandes/{sid}")
+async def submission_update(request: Request, sid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions", "edit")
+    fd = await form_data(request)
+    s = db.get(Submission, sid)
+    if not s or (s.confidential and not can(user, "confidential", "edit")):
+        raise HTTPException(404)
+    if fd.get("action") == "supprimer":
+        require(user, "submissions", "delete")
+        ref = s.reference
+        db.delete(s)
+        db.commit()
+        audit(db, user.email, "suppression", ref, "suppression définitive (RGPD)", request)
+        return redirect("/admin/demandes")
+    if fd.get("status") in STATUSES:
+        s.status = fd.get("status")
+    s.assigned_to = (fd.get("assigned_to") or "")[:255]
+    s.internal_note = (fd.get("internal_note") or "")[:5000]
+    db.commit()
+    audit(db, user.email, "mise_a_jour", s.reference, f"statut={s.status} assigné={s.assigned_to}", request)
+    if s.assigned_to and fd.get("notify"):
+        mailer.queue(db, s.assigned_to, f"[ADESEP] Dossier {s.reference} qui vous est confié",
+                     f"Le dossier {s.reference} vous a été confié.\n{config.SITE_URL}/admin/demandes/{s.id}")
+        mailer.flush(db)
+    if fd.get("convert") and s.form_type in CONVERT:
+        target, mapping = CONVERT[s.form_type]
+        require(user, target, "edit")
+        M = MODELS[target]
+        obj = M(created_by=user.email, **{dst: (s.data or {}).get(src, "") for dst, src in mapping.items()})
+        if target == "membres":
+            obj.statut = "en attente de validation"
+        db.add(obj)
+        db.commit()
+        audit(db, user.email, "conversion", s.reference, f"→ {target} #{obj.id}", request)
+        return redirect(f"/admin/m/{target}/{obj.id}")
+    return redirect(f"/admin/demandes/{sid}")
+
+
+CONVERT = {
+    "adhesion": ("membres", {"nom": "nom", "prenom": "prenom", "email": "email", "telephone": "telephone", "pays": "pays", "ville": "ville"}),
+    "benevolat": ("benevoles", {"nom": "nom", "prenom": "prenom", "email": "email", "competences": "competences", "langues": "langues", "disponibilites": "disponibilites", "zone": "pays"}),
+    "partenariat": ("partenaires", {"organisation": "organisation", "pays": "pays", "contact": "nom", "email": "email", "site": "site", "notes": "proposition"}),
+    "don_materiel": ("stocks", {"article": "description", "donateur": "nom", "entrepot": "localisation"}),
+}
+
+
+# ------------------------------------------------------------------ modules génériques
+
+def scoped(stmt, M, e, user):
+    if e.scoped_by_antenna and user.role == "resp_antenne":
+        stmt = stmt.where(M.antenne_id == (user.antenna_id or -1))
+    return stmt
+
+
+def coerce(f, v):
+    v = (v or "").strip() if not isinstance(v, bool) else v
+    if f.type == "bool":
+        return v in ("on", "1", "true", "oui", "Oui", True, "True")
+    if v == "":
+        return None if f.type in ("int", "money", "date") else ""
+    if f.type == "int":
+        return int(v)
+    if f.type == "money":
+        return Decimal(v.replace(",", ".").replace(" ", ""))
+    if f.type == "date":
+        return date.fromisoformat(v[:10])
+    if f.type == "choice" and f.options and v not in f.options:
+        raise ValueError("choix invalide")
+    return v[:5000]
+
+
+def entity_or_404(key):
+    e = ENTITY_BY_KEY.get(key)
+    if not e:
+        raise HTTPException(404)
+    return e, MODELS[key]
+
+
+@router.get("/m/{key}")
+def entity_list(request: Request, key: str, q: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    e, M = entity_or_404(key)
+    require(user, key)
+    stmt = scoped(select(M), M, e, user)
+    if q:
+        txt = [getattr(M, f.name).ilike(f"%{q}%") for f in e.fields if f.type in ("str", "email", "choice", "text")]
+        stmt = stmt.where(or_(*txt))
+    rows = db.scalars(stmt.order_by(M.id.desc()).limit(1000)).all()
+    if e.sensitive:
+        audit(db, user.email, "consultation_liste", key, request=request)
+    return arender(request, "entity_list.html", user, {"e": e, "rows": rows, "q": q, "cols": [f for f in e.fields if f.in_list]})
+
+
+@router.get("/m/{key}/nouveau")
+def entity_new(request: Request, key: str, user: User = Depends(current_user)):
+    e, M = entity_or_404(key)
+    require(user, key, "edit")
+    return arender(request, "entity_form.html", user, {"e": e, "obj": None, "errors": {}})
+
+
+@router.get("/m/{key}/export.{fmt}")
+def entity_export(request: Request, key: str, fmt: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    e, M = entity_or_404(key)
+    require(user, key, "export")
+    rows = db.scalars(scoped(select(M), M, e, user).order_by(M.id)).all()
+    header = ["id"] + [f.name for f in e.fields] + ["created_at"]
+    data = [[r.id] + [getattr(r, f.name) for f in e.fields] + [r.created_at] for r in rows]
+    audit(db, user.email, "export", key, f"{len(rows)} lignes {fmt}", request)
+    return tabular(key, header, data, fmt)
+
+
+@router.post("/m/{key}/import")
+async def entity_import(request: Request, key: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    e, M = entity_or_404(key)
+    require(user, key, "edit")
+    fd = await form_data(request)
+    up = fd.get("file")
+    if not up or not hasattr(up, "read"):
+        return redirect(f"/admin/m/{key}")
+    raw = (await up.read())[:5_000_000].decode("utf-8-sig", errors="replace")
+    sample = raw[:2000]
+    delim = ";" if sample.count(";") > sample.count(",") else ","
+    reader = csv.DictReader(io.StringIO(raw), delimiter=delim)
+    ok, errs = 0, []
+    for i, row in enumerate(reader, start=2):
+        try:
+            vals = {f.name: coerce(f, row.get(f.name, "")) for f in e.fields if f.name in row}
+            missing = [f.label for f in e.fields if f.required and not vals.get(f.name)]
+            if missing:
+                raise ValueError("manquant : " + ", ".join(missing))
+            db.add(M(created_by=user.email, **vals))
+            ok += 1
+        except (ValueError, InvalidOperation) as ex:
+            errs.append(f"Ligne {i} : {ex}")
+    db.commit()
+    audit(db, user.email, "import", key, f"{ok} lignes importées, {len(errs)} erreurs", request)
+    request.session["flash"] = f"{ok} ligne(s) importée(s). " + (" ; ".join(errs[:10]) if errs else "")
+    return redirect(f"/admin/m/{key}")
+
+
+@router.get("/m/{key}/{oid}")
+def entity_edit(request: Request, key: str, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    e, M = entity_or_404(key)
+    require(user, key)
+    obj = db.scalar(scoped(select(M).where(M.id == oid), M, e, user))
+    if not obj:
+        raise HTTPException(404)
+    return arender(request, "entity_form.html", user, {"e": e, "obj": obj, "errors": {}})
+
+
+@router.post("/m/{key}/nouveau")
+async def entity_create(request: Request, key: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return await entity_save(request, key, None, user, db)
+
+
+@router.post("/m/{key}/{oid}")
+async def entity_update(request: Request, key: str, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return await entity_save(request, key, oid, user, db)
+
+
+async def entity_save(request: Request, key: str, oid: int | None, user: User, db: Session):
+    e, M = entity_or_404(key)
+    fd = await form_data(request)
+    obj = None
+    if oid:
+        obj = db.scalar(scoped(select(M).where(M.id == oid), M, e, user))
+        if not obj:
+            raise HTTPException(404)
+    if fd.get("action") == "supprimer" and obj:
+        require(user, key, "delete")
+        db.delete(obj)
+        db.commit()
+        audit(db, user.email, "suppression", f"{key}#{oid}", request=request)
+        return redirect(f"/admin/m/{key}")
+    require(user, key, "edit")
+    vals, errors = {}, {}
+    for f in e.fields:
+        try:
+            vals[f.name] = coerce(f, fd.get(f.name, "" if f.type != "bool" else False))
+            if f.required and vals[f.name] in (None, ""):
+                errors[f.name] = "Champ obligatoire."
+        except (ValueError, InvalidOperation):
+            errors[f.name] = "Valeur invalide."
+    if user.role == "resp_antenne" and e.scoped_by_antenna:
+        vals["antenne_id"] = user.antenna_id
+    if errors:
+        return arender(request, "entity_form.html", user, {"e": e, "obj": obj, "errors": errors, "values": fd}, 422)
+    if obj is None:
+        obj = M(created_by=user.email, **vals)
+        db.add(obj)
+        action = "creation"
+    else:
+        for k, v in vals.items():
+            setattr(obj, k, v)
+        action = "modification"
+    db.commit()
+    audit(db, user.email, action, f"{key}#{obj.id}", request=request)
+    if key == "taches" and obj.assigne_a and fd.get("notify"):
+        mailer.queue(db, obj.assigne_a, f"[ADESEP] Tâche : {obj.titre}",
+                     f"Une tâche vous est assignée : {obj.titre}\nÉchéance : {obj.echeance or 'non précisée'}\n{config.SITE_URL}/admin/m/taches/{obj.id}")
+        mailer.flush(db)
+    return redirect(f"/admin/m/{key}/{obj.id}")
+
+
+def tabular(name: str, header: list, rows: list, fmt: str):
+    stamp = datetime.now().strftime("%Y%m%d")
+    if fmt == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(header)
+        for r in rows:
+            w.writerow(["" if v is None else v for v in r])
+        return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}_{stamp}.csv"'})
+    if fmt == "xlsx":
+        wb = Workbook()
+        ws = wb.active
+        ws.title = name[:31]
+        ws.append(header)
+        for r in rows:
+            ws.append([float(v) if isinstance(v, Decimal) else v for v in r])
+        out = io.BytesIO()
+        wb.save(out)
+        return Response(out.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="{name}_{stamp}.xlsx"'})
+    raise HTTPException(404)
+
+
+# ------------------------------------------------------------------ rapports
+
+@router.get("/rapports")
+def reports(request: Request, fmt: str = "", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "projets", "export")
+    P, F, A, S = MODELS["projets"], MODELS["finances"], MODELS["antennes"], MODELS["subventions"]
+    by_country = db.execute(select(P.pays, func.count(), func.sum(P.budget_previsionnel), func.sum(P.depenses)).group_by(P.pays)).all()
+    by_antenna = db.execute(select(A.nom, A.statut, func.count(P.id), func.sum(P.budget_previsionnel))
+                            .join(P, P.antenne_id == A.id, isouter=True).group_by(A.id, A.nom, A.statut)).all()
+    by_funder = db.execute(select(S.financeur, func.count(), func.sum(S.montant_demande)).group_by(S.financeur)).all()
+    fin = []
+    if can(user, "finances"):
+        fin = db.execute(select(F.projet_id, F.sens, func.sum(F.montant)).group_by(F.projet_id, F.sens)).all()
+    if fmt in ("csv", "xlsx"):
+        rows = [["pays", p or "—", n, b, d] for p, n, b, d in by_country] + [["antenne", a, s, n, b] for a, s, n, b in by_antenna] \
+            + [["financeur", f or "—", n, m, ""] for f, n, m in by_funder]
+        return tabular("rapports", ["type", "cle", "nombre/statut", "montant 1", "montant 2"], rows, fmt)
+    return arender(request, "reports.html", user, {"by_country": by_country, "by_antenna": by_antenna, "by_funder": by_funder, "fin": fin})
+
+
+# ------------------------------------------------------------------ pages du site
+
+@router.get("/pages")
+def pages(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "pages")
+    rows = db.scalars(select(Page).order_by(Page.section, Page.slug, Page.lang)).all()
+    return arender(request, "pages.html", user, {"rows": rows})
+
+
+@router.get("/pages/{slug}/{lang}")
+def page_edit(request: Request, slug: str, lang: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "pages")
+    if lang not in config.LANGS:
+        raise HTTPException(404)
+    p = db.scalar(select(Page).where(Page.slug == slug, Page.lang == lang))
+    fr = db.scalar(select(Page).where(Page.slug == slug, Page.lang == "fr"))
+    if not fr:
+        raise HTTPException(404)
+    return arender(request, "page_edit.html", user, {"p": p, "fr": fr, "plang": lang, "slug": slug})
+
+
+@router.post("/pages/{slug}/{lang}")
+async def page_save(request: Request, slug: str, lang: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "pages", "edit")
+    fd = await form_data(request)
+    if lang not in config.LANGS:
+        raise HTTPException(404)
+    p = db.scalar(select(Page).where(Page.slug == slug, Page.lang == lang))
+    fr = db.scalar(select(Page).where(Page.slug == slug, Page.lang == "fr"))
+    if not p:
+        p = Page(slug=slug, lang=lang, section=fr.section if fr else "")
+        db.add(p)
+    p.title = (fd.get("title") or "")[:200]
+    p.summary = fd.get("summary") or ""
+    p.body = fd.get("body") or ""
+    p.status = fd.get("status") if fd.get("status") in ("brouillon", "publie", "a_confirmer") else "brouillon"
+    db.commit()
+    audit(db, user.email, "page_modifiee", f"{slug}/{lang}", request=request)
+    return redirect(f"/admin/pages/{slug}/{lang}")
+
+
+# ------------------------------------------------------------------ traductions
+
+@router.get("/traductions")
+def translations(request: Request, lang: str = "en", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "pages", "edit")
+    if lang not in ("en", "so", "ar"):
+        lang = "en"
+    over = {t.key: t.value for t in db.scalars(select(Translation).where(Translation.lang == lang))}
+    rows = [(k, over.get(k) or i18n.file_value(k, lang), k in over) for k in i18n.all_keys()]
+    return arender(request, "translations.html", user, {"rows": rows, "tlang": lang})
+
+
+@router.post("/traductions")
+async def translations_save(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "pages", "edit")
+    fd = await form_data(request)
+    lang = fd.get("lang")
+    if lang not in ("en", "so", "ar"):
+        raise HTTPException(400)
+    n = 0
+    for k in i18n.all_keys():
+        v = (fd.get("k::" + k) or "").strip()
+        if v and v != i18n.file_value(k, lang):
+            t = db.scalar(select(Translation).where(Translation.key == k, Translation.lang == lang)) or Translation(key=k, lang=lang, value="")
+            t.value = v
+            db.add(t)
+            n += 1
+    db.commit()
+    i18n.reload_overrides()
+    audit(db, user.email, "traductions", lang, f"{n} surcharges", request)
+    return redirect(f"/admin/traductions?lang={lang}")
+
+
+# ------------------------------------------------------------------ utilisateurs
+
+@router.get("/utilisateurs")
+def users(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "users")
+    A = MODELS["antennes"]
+    return arender(request, "users.html", user, {"rows": db.scalars(select(User).order_by(User.email)).all(),
+                                                  "antennas": db.scalars(select(A)).all(), "temp": request.session.pop("temp_pw", None)})
+
+
+@router.post("/utilisateurs")
+async def users_save(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "users", "edit")
+    fd = await form_data(request)
+    role = fd.get("role")
+    if role not in ROLES or (role == "super_admin" and user.role != "super_admin"):
+        raise HTTPException(400, "Rôle non autorisé")
+    uid = fd.get("uid")
+    temp = None
+    if uid:
+        u = db.get(User, int(uid))
+        if not u:
+            raise HTTPException(404)
+        if u.role == "super_admin" and user.role != "super_admin":
+            raise HTTPException(403)
+    else:
+        email = (fd.get("email") or "").strip().lower()
+        if not email or db.scalar(select(User).where(User.email == email)):
+            request.session["temp_pw"] = "Adresse vide ou déjà utilisée."
+            return redirect("/admin/utilisateurs")
+        temp = secrets.token_urlsafe(12) + "aA1!"
+        u = User(email=email, password_hash=hash_password(temp), must_change_password=True)
+        db.add(u)
+    u.full_name = (fd.get("full_name") or "")[:200]
+    u.role = role
+    u.antenna_id = int(fd.get("antenna_id")) if (fd.get("antenna_id") or "").isdigit() else None
+    u.active = fd.get("active") == "on" if uid else True
+    if uid and fd.get("reset") == "on":
+        temp = secrets.token_urlsafe(12) + "aA1!"
+        u.password_hash, u.must_change_password, u.totp_enabled, u.totp_secret = hash_password(temp), True, False, ""
+    db.commit()
+    audit(db, user.email, "utilisateur", u.email, f"rôle={role} actif={u.active}" + (" mot de passe réinitialisé" if temp else ""), request)
+    if temp:
+        request.session["temp_pw"] = f"Mot de passe provisoire pour {u.email} (affiché une seule fois) : {temp}"
+    return redirect("/admin/utilisateurs")
+
+
+# ------------------------------------------------------------------ journal, boîte d'envoi, sauvegardes, jetons API
+
+@router.get("/journal")
+def journal(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "audit")
+    rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(500)).all()
+    return arender(request, "audit.html", user, {"rows": rows})
+
+
+@router.get("/envois")
+def outbox(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions", "edit")
+    rows = db.scalars(select(Outbox).order_by(Outbox.id.desc()).limit(300)).all()
+    return arender(request, "outbox.html", user, {"rows": rows, "smtp": bool(config.SMTP_HOST)})
+
+
+@router.post("/envois")
+async def outbox_flush(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions", "edit")
+    await form_data(request)
+    sent, err = mailer.flush(db, 200)
+    request.session["flash"] = f"{sent} envoyé(s), {err} erreur(s)." if config.SMTP_HOST else "Messagerie non configurée (SMTP_HOST vide)."
+    return redirect("/admin/envois")
+
+
+@router.get("/sauvegarde")
+def backup_page(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "backup")
+    return arender(request, "backup.html", user, {"flash": request.session.pop("flash", "")})
+
+
+@router.get("/sauvegarde/telecharger")
+def backup_download(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "backup", "export")
+    audit(db, user.email, "sauvegarde_telechargee", request=request)
+    return Response(backup.dumps(db), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="adesep_sauvegarde_{datetime.now():%Y%m%d_%H%M}.json"'})
+
+
+@router.post("/sauvegarde/restaurer")
+async def backup_restore(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "backup", "delete")
+    fd = await form_data(request)
+    if fd.get("confirm") != "RESTAURER":
+        request.session["flash"] = "Tapez RESTAURER pour confirmer."
+        return redirect("/admin/sauvegarde")
+    up = fd.get("file")
+    try:
+        data = json.loads((await up.read()).decode())
+        me = user.email
+        backup.restore(db, data)
+        audit(db, me, "restauration", detail=data.get("created", ""), request=request)
+        request.session.clear()
+        return redirect("/admin/connexion")
+    except Exception as ex:  # noqa: BLE001
+        db.rollback()
+        request.session["flash"] = f"Restauration impossible : {ex}"
+        return redirect("/admin/sauvegarde")
+
+
+@router.post("/retention")
+async def retention(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "submissions", "delete")
+    await form_data(request)
+    n = purge_expired(db)
+    audit(db, user.email, "purge_conservation", detail=f"{n} demandes supprimées", request=request)
+    request.session["flash"] = f"{n} demande(s) arrivée(s) au terme de leur durée de conservation supprimée(s)."
+    return redirect("/admin/demandes")
+
+
+def purge_expired(db: Session) -> int:
+    res = db.execute(delete(Submission).where(Submission.retention_until.is_not(None), Submission.retention_until < now()))
+    db.commit()
+    return res.rowcount or 0
+
+
+@router.get("/api")
+def tokens(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "settings")
+    return arender(request, "tokens.html", user, {"rows": db.scalars(select(ApiToken)).all(), "new": request.session.pop("new_token", None)})
+
+
+@router.post("/api")
+async def tokens_save(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "settings", "edit")
+    fd = await form_data(request)
+    if fd.get("revoke"):
+        t = db.get(ApiToken, int(fd.get("revoke")))
+        if t:
+            t.active = False
+            db.commit()
+            audit(db, user.email, "jeton_revoque", t.name, request=request)
+    else:
+        tok = "adsp_" + secrets.token_urlsafe(32)
+        db.add(ApiToken(name=(fd.get("name") or "jeton")[:100], token_hash=hash_token(tok), created_by=user.email))
+        db.commit()
+        audit(db, user.email, "jeton_cree", fd.get("name") or "", request=request)
+        request.session["new_token"] = tok
+    return redirect("/admin/api")

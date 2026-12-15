@@ -1,0 +1,8 @@
+{% extends "admin/abase.html" %}{% block title %}Traductions{% endblock %}
+{% block content %}<h1>Traductions de l'interface</h1>
+<p class="toolbar">{% for l,n in [('en','Anglais'),('so','Somali'),('ar','Arabe')] %}<a class="btn small {{ '' if l==tlang else 'sec' }}" href="?lang={{ l }}">{{ n }}</a>{% endfor %}</p>
+<p class="notice warn">Les traductions somali et arabe ont été produites automatiquement et doivent être relues par un locuteur natif.</p>
+<form method="post" class="form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lang" value="{{ tlang }}">
+<table class="tbl"><tr><th>Français</th><th>Traduction</th></tr>
+{% for k,v,ov in rows %}<tr><td>{{ k }}</td><td><input name="k::{{ k }}" value="{{ v }}" dir="{{ 'rtl' if tlang=='ar' else 'ltr' }}" aria-label="Traduction de : {{ k }}">{% if ov %} <span class="small">modifiée</span>{% endif %}</td></tr>{% endfor %}</table>
+<p><button class="btn">Enregistrer</button></p></form>{% endblock %}

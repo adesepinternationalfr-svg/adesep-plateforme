@@ -1,0 +1,10 @@
+{% extends "admin/abase.html" %}{% block title %}Demandes reçues{% endblock %}
+{% block content %}<h1>Demandes reçues</h1>
+<form class="toolbar"><select name="type"><option value="">Tous les formulaires</option>{% for f in FORMS %}<option value="{{ f.key }}" {% if f.key==ftype %}selected{% endif %}>{{ f.title }}{% if f.confidential %} (confidentiel){% endif %}</option>{% endfor %}</select>
+<select name="status"><option value="">Tous statuts</option>{% for s in STATUSES %}<option {% if s==status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+<input name="q" value="{{ q }}" placeholder="Référence ou e-mail"><button class="btn small">Filtrer</button>
+{% if can(user,'submissions','export') %}<a class="btn small sec" href="/admin/demandes/export.csv?type={{ ftype }}">CSV</a><a class="btn small sec" href="/admin/demandes/export.xlsx?type={{ ftype }}">Excel</a>{% endif %}</form>
+{% if can(user,'submissions','delete') %}<form method="post" action="/admin/retention" class="toolbar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small sec" data-confirm="Supprimer définitivement les demandes dont la durée de conservation est dépassée ?">Appliquer les durées de conservation</button></form>{% endif %}
+<div class="tblwrap"><table class="tbl"><tr><th>Référence</th><th>Formulaire</th><th>E-mail</th><th>Date</th><th>Statut</th><th>Assignée à</th></tr>
+{% for s in rows %}<tr><td><a href="/admin/demandes/{{ s.id }}">{{ s.reference }}</a>{% if s.confidential %} <span class="badge">confidentiel</span>{% endif %}</td><td>{{ FORM_BY_KEY[s.form_type].title if s.form_type in FORM_BY_KEY else s.form_type }}</td><td>{{ s.email }}</td><td>{{ s.created_at.strftime('%d/%m/%Y') }}</td><td>{{ s.status }}</td><td>{{ s.assigned_to }}</td></tr>
+{% else %}<tr><td colspan="6">Aucune demande.</td></tr>{% endfor %}</table></div>{% endblock %}

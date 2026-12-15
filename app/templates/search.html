@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Résultats de recherche") }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page narrow">
+  <h1>{{ t("Résultats de recherche") }}</h1>
+  <form action="/{{ lang }}/recherche" role="search" class="form inline">
+    <label class="sr" for="q2">{{ t("Rechercher sur le site") }}</label>
+    <input id="q2" name="q" type="search" value="{{ q }}" maxlength="100"><button class="btn">{{ t("Rechercher") }}</button>
+  </form>
+  {% if q %}
+    {% if results %}
+    <ul class="results">
+      {% for p in results %}
+      <li><a href="/{{ lang }}/{% if p.slug in prog_rev %}programme/{{ prog_rev[p.slug] }}{% elif p.slug != 'accueil' %}{{ p.slug }}{% endif %}">{{ t(p.title) }}</a><p>{{ p.summary }}</p></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>{{ t("Aucun résultat.") }}</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "admin/abase.html" %}{% block title %}Journal{% endblock %}
+{% block content %}<h1>Journal des opérations</h1><p class="small">500 dernières opérations. Les adresses IP ne sont pas conservées en clair (empreinte tronquée).</p>
+<div class="tblwrap"><table class="tbl"><tr><th>Date (UTC)</th><th>Utilisateur</th><th>Action</th><th>Cible</th><th>Détail</th></tr>
+{% for a in rows %}<tr><td>{{ a.at.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ a.user_email }}</td><td>{{ a.action }}</td><td>{{ a.target }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</table></div>{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "admin/abase.html" %}{% block title %}Page {{ slug }}{% endblock %}
+{% block content %}<h1>{{ fr.title }} — {{ plang }}</h1>
+{% if plang != 'fr' %}<details><summary>Voir le texte français</summary><div class="notice"><strong>{{ fr.title }}</strong><p>{{ fr.summary }}</p><pre class="mono">{{ fr.body }}</pre></div></details>{% endif %}
+<form method="post" class="form"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="t">Titre</label><input id="t" name="title" value="{{ p.title if p else ('' if plang!='fr' else fr.title) }}" required></div>
+<div class="field"><label for="s">Résumé</label><textarea id="s" name="summary" rows="2">{{ p.summary if p }}</textarea></div>
+<div class="field"><label for="b">Contenu (Markdown)</label><textarea id="b" name="body" rows="22" dir="{{ 'rtl' if plang=='ar' else 'ltr' }}">{{ p.body if p }}</textarea></div>
+<div class="field"><label for="st">Statut</label><select id="st" name="status">{% for v,l in [('publie','Publié'),('a_confirmer','Publié — à confirmer'),('brouillon','Brouillon (non visible)')] %}<option value="{{ v }}" {% if p and p.status==v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<button class="btn">Enregistrer</button> <a href="/{{ plang }}/{{ slug }}" target="_blank" rel="noopener">Voir la page</a></form>{% endblock %}

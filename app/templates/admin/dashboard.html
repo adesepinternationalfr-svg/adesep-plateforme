@@ -1,0 +1,10 @@
+{% extends "admin/abase.html" %}{% block title %}Tableau de bord{% endblock %}
+{% block content %}<h1>Tableau de bord</h1>
+{% if alerts %}<div class="notice warn"><strong>Alertes</strong><ul>{% for a in alerts %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="kpis">
+{% if can(user,'submissions') %}<a class="kpi" href="/admin/demandes?status=nouveau"><b>{{ new_subs }}</b>nouvelles demandes</a>{% endif %}
+{% for e in ENTITIES if e.key in counts %}<a class="kpi" href="/admin/m/{{ e.key }}"><b>{{ counts[e.key] }}</b>{{ e.label }}</a>{% endfor %}
+</div>
+{% if subs %}<h2>Dernières demandes</h2><div class="tblwrap"><table class="tbl"><tr><th>Référence</th><th>Formulaire</th><th>Date</th><th>Statut</th></tr>
+{% for s in subs %}<tr><td><a href="/admin/demandes/{{ s.id }}">{{ s.reference }}</a>{% if s.confidential %} <span class="badge">confidentiel</span>{% endif %}</td><td>{{ s.form_type }}</td><td>{{ s.created_at.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ s.status }}</td></tr>{% endfor %}
+</table></div>{% endif %}{% endblock %}

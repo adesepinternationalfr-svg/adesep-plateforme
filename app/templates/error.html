@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page narrow">
+  <h1>{% if code == 404 %}{{ t("Page introuvable") }}{% elif code == 403 %}{{ t("Accès refusé") }}{% else %}{{ code }}{% endif %}</h1>
+  {% if detail and code not in (404, 403) %}<p>{{ detail }}</p>{% endif %}
+  <p><a href="{% if request.url.path.startswith('/admin') %}/admin/{% else %}/{{ lang }}/{% endif %}">{{ t("Retour à l'accueil") }}</a></p>
+</div>
+{% endblock %}

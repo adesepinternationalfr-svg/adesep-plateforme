@@ -1,0 +1,8 @@
+{% extends "admin/abase.html" %}{% block title %}Jetons API{% endblock %}
+{% block content %}<h1>Jetons API (NEXUS 17, Power BI…)</h1>
+<p>L'API est en lecture seule et n'expose ni les membres, ni les bénévoles, ni les bénéficiaires, ni les donateurs. Documentation : <a href="/api/docs">/api/docs</a>.</p>
+{% if new %}<p class="notice warn">Copiez ce jeton maintenant, il ne sera plus affiché : <span class="mono">{{ new }}</span></p>{% endif %}
+<table class="tbl"><tr><th>Nom</th><th>Créé par</th><th>Date</th><th>Actif</th><th></th></tr>
+{% for t in rows %}<tr><td>{{ t.name }}</td><td>{{ t.created_by }}</td><td>{{ t.created_at.strftime('%d/%m/%Y') }}</td><td>{{ 'oui' if t.active else 'non' }}</td>
+<td>{% if t.active %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small danger" name="revoke" value="{{ t.id }}">Révoquer</button></form>{% endif %}</td></tr>{% endfor %}</table>
+<form method="post" class="toolbar"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="name" placeholder="Nom du jeton (ex. NEXUS 17)" required><button class="btn small">Créer un jeton</button></form>{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="wrap">
+    <h1>{{ page.title }}</h1>
+    {% set fr = page.lang != lang %}
+    <p class="lead"{% if fr and t(page.summary) == page.summary %} lang="fr" dir="ltr"{% endif %}>{{ t(page.summary) }}</p>
+    <div class="hero-text"{% if fr %} lang="fr" dir="ltr"{% endif %}>{{ md(page.body) }}</div>
+    <p class="cta">
+      <a class="btn" href="/{{ lang }}/faire-un-don">{{ t("Faire un don") }}</a>
+      <a class="btn ghost" href="/{{ lang }}/formulaire/benevolat">{{ t("Devenir bénévole") }}</a>
+      <a class="btn ghost" href="/{{ lang }}/formulaire/aide">{{ t("Demander une aide") }}</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap block">
+  <h2>{{ t("Nos programmes prioritaires") }}</h2>
+  <div class="cards">
+    {% for key, p in progs if p %}
+    <article class="card">
+      <h3><a href="/{{ lang }}/programme/{{ key }}">{{ t(p.title) }}</a></h3>
+      <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ p.summary }}</p>
+      {% if p.status == "a_confirmer" %}<p class="tag">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap block">
+    <h2>{{ t("Nos neuf pôles d'action") }}</h2>
+    <ol class="poles">
+      {% for title, ref, txt in poles %}<li><strong>{{ title }}</strong><span>{{ ref }}</span></li>{% endfor %}
+    </ol>
+    <p><a href="/{{ lang }}/missions">{{ t("En savoir plus") }} →</a></p>
+  </div>
+</section>
+
+<section class="wrap block">
+  <h2>{{ t("Comment agir") }}</h2>
+  <div class="cards four">
+    <a class="card link" href="/{{ lang }}/adhesion"><h3>{{ t("Adhésion") }}</h3></a>
+    <a class="card link" href="/{{ lang }}/donner-du-materiel"><h3>{{ t("Donner du matériel") }}</h3></a>
+    <a class="card link" href="/{{ lang }}/proposer-un-partenariat"><h3>{{ t("Proposer un partenariat") }}</h3></a>
+    <a class="card link" href="/{{ lang }}/recrutement"><h3>{{ t("Recrutement") }}</h3></a>
+  </div>
+</section>
+{% endblock %}

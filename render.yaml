@@ -1,0 +1,33 @@
+# Déploiement Render (Blueprint). Région Francfort (UE). Base : Supabase (UE), pas de base Render.
+services:
+  - type: web
+    name: adesep-international
+    runtime: python
+    region: frankfurt
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.13.1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false   # à coller depuis Supabase
+      - key: SITE_URL
+        sync: false   # ex. https://adesep-international.onrender.com
+      - key: PREVIEW_PASSWORD
+        sync: false   # mot de passe de la version de test privée ; vider pour la mise en ligne publique
+      - key: NOTIFY_TO
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

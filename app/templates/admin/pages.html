@@ -1,0 +1,5 @@
+{% extends "admin/abase.html" %}{% block title %}Pages{% endblock %}
+{% block content %}<h1>Pages du site</h1><p class="small">Le texte s'écrit en Markdown simple (## titre, **gras**, - liste, [lien](/fr/contact), tableaux). Le HTML est désactivé pour la sécurité.</p>
+<div class="tblwrap"><table class="tbl"><tr><th>Page</th><th>Rubrique</th><th>Langue</th><th>Statut</th><th>Traductions</th></tr>
+{% for p in rows if p.lang=='fr' %}<tr><td><a href="/admin/pages/{{ p.slug }}/fr">{{ p.title }}</a></td><td>{{ p.section }}</td><td>fr</td><td>{{ p.status }}</td><td>{% for l in ['en','so','ar'] %}<a href="/admin/pages/{{ p.slug }}/{{ l }}">{{ l }}{% if rows|selectattr('slug','equalto',p.slug)|selectattr('lang','equalto',l)|list %} ✓{% endif %}</a> {% endfor %}</td></tr>{% endfor %}
+</table></div>{% endblock %}

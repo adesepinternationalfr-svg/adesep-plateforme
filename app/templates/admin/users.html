@@ -1,0 +1,18 @@
+{% extends "admin/abase.html" %}{% block title %}Utilisateurs{% endblock %}
+{% block content %}<h1>Utilisateurs et rôles</h1>
+{% if temp %}<p class="notice warn mono">{{ temp }}</p>{% endif %}
+<div class="tblwrap"><table class="tbl"><tr><th>E-mail</th><th>Nom</th><th>Rôle</th><th>Antenne</th><th>2FA</th><th>Actif</th><th>Dernière connexion</th><th></th></tr>
+{% for u in rows %}<tr><form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ u.id }}">
+<td>{{ u.email }}</td><td><input name="full_name" value="{{ u.full_name }}" aria-label="Nom"></td>
+<td><select name="role" aria-label="Rôle">{% for k,l in ROLES.items() %}<option value="{{ k }}" {% if k==u.role %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+<td><select name="antenna_id" aria-label="Antenne"><option value="">—</option>{% for a in antennas %}<option value="{{ a.id }}" {% if a.id==u.antenna_id %}selected{% endif %}>{{ a.nom }}</option>{% endfor %}</select></td>
+<td>{{ 'oui' if u.totp_enabled else 'non' }}</td><td><input type="checkbox" name="active" {% if u.active %}checked{% endif %} aria-label="Actif"></td>
+<td>{{ u.last_login.strftime('%d/%m/%Y') if u.last_login else '—' }}</td>
+<td><label class="small"><input type="checkbox" name="reset"> réinitialiser</label> <button class="btn small">Enregistrer</button></td></form></tr>{% endfor %}</table></div>
+{% if can(user,'users','edit') %}<h2>Ajouter un utilisateur</h2>
+<form method="post" class="form narrow"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="ne">E-mail</label><input id="ne" name="email" type="email" required></div>
+<div class="field"><label for="nn">Nom</label><input id="nn" name="full_name"></div>
+<div class="field"><label for="nr">Rôle</label><select id="nr" name="role">{% for k,l in ROLES.items() %}<option value="{{ k }}" {% if k=='benevole' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div class="field"><label for="na">Antenne (pour un responsable d'antenne)</label><select id="na" name="antenna_id"><option value="">—</option>{% for a in antennas %}<option value="{{ a.id }}">{{ a.nom }}</option>{% endfor %}</select></div>
+<button class="btn">Créer — un mot de passe provisoire s'affichera</button></form>{% endif %}{% endblock %}

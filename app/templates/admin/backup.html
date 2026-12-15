@@ -1,0 +1,10 @@
+{% extends "admin/abase.html" %}{% block title %}Sauvegarde{% endblock %}
+{% block content %}<h1>Sauvegarde et restauration</h1>
+{% if flash %}<p class="notice warn">{{ flash }}</p>{% endif %}
+<p>La base de production (Supabase) dispose de ses propres sauvegardes selon l'offre choisie. Cette page permet en plus une <strong>copie complète au format JSON</strong>, à conserver hors ligne (par exemple dans un dossier Drive à accès restreint). Une sauvegarde automatique hebdomadaire est prévue par le script <span class="mono">scripts/backup.py</span>.</p>
+<p><a class="btn" href="/admin/sauvegarde/telecharger">Télécharger une sauvegarde complète</a></p>
+{% if can(user,'backup','delete') %}<h2>Restaurer</h2><p class="notice warn">La restauration <strong>remplace toutes les données actuelles</strong>. Faites d'abord une sauvegarde.</p>
+<form method="post" action="/admin/sauvegarde/restaurer" enctype="multipart/form-data" class="form narrow"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="f">Fichier de sauvegarde (.json)</label><input id="f" type="file" name="file" accept=".json,application/json" required></div>
+<div class="field"><label for="c">Tapez RESTAURER pour confirmer</label><input id="c" name="confirm" required></div>
+<button class="btn danger">Restaurer</button></form>{% endif %}{% endblock %}

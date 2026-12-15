@@ -1,0 +1,41 @@
+# Sauvegarde hebdomadaire CHIFFRÉE de la base de production + maintien en éveil quotidien.
+# Supabase gratuit : pas de sauvegarde automatique et mise en pause après une semaine sans activité.
+# Secrets GitHub requis : DATABASE_URL, BACKUP_PASSPHRASE, SITE_URL.
+name: Sauvegarde et maintien
+on:
+  schedule:
+    - cron: "17 3 * * *"   # chaque jour 03:17 UTC : maintien en éveil
+  workflow_dispatch:
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS "${{ secrets.SITE_URL }}/health" || true
+  backup:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 3 * * *' && format('{0}', github.run_number) != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Seulement le dimanche (sauf déclenchement manuel)
+        id: day
+        run: echo "go=$([ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.day.outputs.go == 'yes'
+      - uses: actions/setup-python@v5
+        if: steps.day.outputs.go == 'yes'
+        with: {python-version: "3.13"}
+      - if: steps.day.outputs.go == 'yes'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SECRET_KEY: sauvegarde-seulement
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          pip install -r requirements.txt
+          python -m scripts.backup sauvegarde.json
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o sauvegarde.json.gpg sauvegarde.json
+          shred -u sauvegarde.json
+      - if: steps.day.outputs.go == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-chiffree-${{ github.run_id }}
+          path: sauvegarde.json.gpg
+          retention-days: 90

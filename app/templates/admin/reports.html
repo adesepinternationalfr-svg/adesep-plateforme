@@ -1,0 +1,6 @@
+{% extends "admin/abase.html" %}{% block title %}Rapports{% endblock %}
+{% block content %}<h1>Rapports</h1><p class="toolbar"><a class="btn small sec" href="/admin/rapports?fmt=csv">CSV</a><a class="btn small sec" href="/admin/rapports?fmt=xlsx">Excel (Power BI)</a></p>
+<h2>Par pays</h2><table class="tbl"><tr><th>Pays</th><th>Projets</th><th>Budget prévisionnel (€)</th><th>Dépenses (€)</th></tr>{% for p,n,b,d in by_country %}<tr><td>{{ p or '—' }}</td><td>{{ n }}</td><td>{{ b or 0 }}</td><td>{{ d or 0 }}</td></tr>{% else %}<tr><td colspan="4">Aucun projet.</td></tr>{% endfor %}</table>
+<h2>Par antenne</h2><table class="tbl"><tr><th>Antenne</th><th>Statut</th><th>Projets</th><th>Budget (€)</th></tr>{% for a,s,n,b in by_antenna %}<tr><td>{{ a }}</td><td>{{ s }}</td><td>{{ n }}</td><td>{{ b or 0 }}</td></tr>{% endfor %}</table>
+<h2>Par financeur</h2><table class="tbl"><tr><th>Financeur</th><th>Demandes</th><th>Montant demandé (€)</th></tr>{% for f,n,m in by_funder %}<tr><td>{{ f or '—' }}</td><td>{{ n }}</td><td>{{ m or 0 }}</td></tr>{% else %}<tr><td colspan="3">Aucune subvention.</td></tr>{% endfor %}</table>
+{% if fin %}<h2>Finances par projet</h2><table class="tbl"><tr><th>Projet n°</th><th>Sens</th><th>Total (€)</th></tr>{% for p,s,m in fin %}<tr><td>{{ p or '—' }}</td><td>{{ s }}</td><td>{{ m }}</td></tr>{% endfor %}</table>{% endif %}{% endblock %}

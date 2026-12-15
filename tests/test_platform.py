@@ -1,0 +1,412 @@
+"""Tests de bout en bout — données fictives uniquement.
+
+Lancer : pytest -q
+"""
+import io
+import os
+import re
+import tempfile
+import time
+
+_DB = tempfile.mktemp(suffix=".db")
+os.environ.update(DATABASE_URL=f"sqlite:///{_DB}", SECRET_KEY="test-secret", APP_ENV="test",
+                  NOTIFY_TO="alertes@example.org", COOKIE_SECURE="false")
+
+import pyotp  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+
+from app import config  # noqa: E402
+from app.db import SessionLocal  # noqa: E402
+from app.entities import MODELS  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Outbox, Submission, User  # noqa: E402
+from app.security import hash_password  # noqa: E402
+from app.seed import init_db  # noqa: E402
+
+init_db()
+
+config.FORM_MIN_SECONDS = 0  # les tests remplissent les formulaires instantanément
+PW = "Test-Motdepasse-2026!"
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def csrf_of(html: str) -> str:
+    return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+
+
+def ts_of(html: str) -> str:
+    return re.search(r'name="ts" value="([^"]+)"', html).group(1)
+
+
+def make_user(email, role, totp=True, antenna_id=None):
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.email == email)) or User(email=email)
+        u.role, u.password_hash, u.must_change_password, u.active = role, hash_password(PW), False, True
+        u.totp_secret, u.totp_enabled, u.antenna_id = pyotp.random_base32(), totp, antenna_id
+        u.failed_logins, u.locked_until = 0, None
+        db.add(u)
+        db.commit()
+        return u.totp_secret
+
+
+def login(email, role, antenna_id=None) -> TestClient:
+    secret = make_user(email, role, antenna_id=antenna_id)
+    login.n = getattr(login, "n", 0) + 1
+    c = TestClient(app, headers={"x-forwarded-for": f"198.51.100.{login.n}"})
+    c.__enter__()
+    html = c.get("/admin/connexion").text
+    r = c.post("/admin/connexion", data={"csrf": csrf_of(html), "email": email, "password": PW}, follow_redirects=False)
+    assert r.headers["location"] == "/admin/2fa"
+    html = c.get("/admin/2fa").text
+    r = c.post("/admin/2fa", data={"csrf": csrf_of(html), "code": pyotp.TOTP(secret).now()}, follow_redirects=False)
+    assert r.headers["location"] == "/admin/"
+    return c
+
+
+def submit(c, key, data, lang="fr", **extra):
+    html = c.get(f"/{lang}/formulaire/{key}").text
+    payload = {"csrf": csrf_of(html), "ts": ts_of(html), "consent": "on", **data, **extra}
+    return c.post(f"/{lang}/formulaire/{key}", data=payload)
+
+
+def admin_post(c, url, data):
+    html = c.get("/admin/").text
+    return c.post(url, data={"csrf": csrf_of(html), **data}, follow_redirects=False)
+
+
+# ------------------------------------------------------------------ site public
+
+def test_all_pages_all_languages(client):
+    slugs = ["qui-sommes-nous", "statuts", "missions", "programmes", "antennes", "faire-un-don", "confidentialite",
+             "protection-enfants", "cookies", "mentions-legales", "faq", "transparence", "gouvernance"]
+    for lang in ("fr", "en", "so", "ar"):
+        assert client.get(f"/{lang}/").status_code == 200
+        for s in slugs:
+            r = client.get(f"/{lang}/{s}")
+            assert r.status_code == 200, (lang, s)
+    ar = client.get("/ar/").text
+    assert 'dir="rtl"' in ar and 'lang="ar"' in ar
+    assert "Faire un don" not in client.get("/en/").text.split("<main")[0]  # menu traduit
+    assert "Donate" in client.get("/en/").text
+
+
+def test_statuts_complete_and_identity_honest(client):
+    html = client.get("/fr/statuts").text
+    for n in range(1, 22):
+        assert f"Article {n} " in html or f"Article {n} —" in html, n
+    qui = client.get("/fr/qui-sommes-nous").text
+    assert "En attente de confirmation officielle" in qui and "A-6-O0FTVDNWW" in qui
+
+
+def test_antennes_never_claimed_registered(client):
+    html = client.get("/fr/antennes").text
+    assert "Projet d&#39;implantation" in html
+    assert "Enregistrement local justifié" not in html
+
+
+def test_mobile_ready(client):
+    html = client.get("/fr/").text
+    css = client.get("/static/css/site.css").text
+    assert 'name="viewport"' in html and "@media (max-width:900px)" in css
+    assert 'class="menu-btn"' in html
+
+
+def test_search_and_seo(client):
+    assert "Nos statuts" in client.get("/fr/recherche?q=dissolution").text
+    sm = client.get("/sitemap.xml").text
+    assert "/ar/statuts" in sm and "/fr/formulaire/adhesion" in sm
+    assert '"@type":"NGO"' in client.get("/fr/").text
+
+
+# ------------------------------------------------------------------ formulaires
+
+def test_aid_request_fictive(client):
+    r = submit(client, "aide", {"nom": "Testeur", "prenom": "Fictif", "email": "fictif@example.org", "pays": "Djibouti",
+                                "nature": "Aide alimentaire", "situation": "Situation fictive de test", "urgence": "Moyen", "majeur": "on"})
+    assert r.status_code == 200
+    ref = re.search(r"ADS-AID-\d{4}-\d{5}-[0-9A-F]{4}", r.text).group(0)
+    with SessionLocal() as db:
+        s = db.scalar(select(Submission).where(Submission.reference == ref))
+        assert s.confidential and s.data["pays"] == "Djibouti" and s.retention_until
+        assert db.scalar(select(Outbox).where(Outbox.to == "fictif@example.org", Outbox.subject.contains(ref)))  # accusé
+        assert db.scalar(select(Outbox).where(Outbox.to == "alertes@example.org", Outbox.subject.contains(ref)))  # alerte interne
+
+
+def test_form_translated_ack_in_somali(client):
+    r = submit(client, "contact", {"nom": "Cali", "prenom": "Test", "email": "so@example.org", "sujet": "Su'aal", "message": "Tijaabo"}, lang="so")
+    assert "Lambarkaaga tixraaca" in r.text
+    with SessionLocal() as db:
+        assert db.scalar(select(Outbox).where(Outbox.to == "so@example.org")).subject.startswith("Xaqiijinta")
+
+
+def test_server_validation(client):
+    r = submit(client, "adhesion", {"nom": "", "prenom": "X", "email": "pas-un-email", "pays": "France", "type_adhesion": "Inventé", "motivation": "x"})
+    assert r.status_code == 422
+    assert "Champ obligatoire." in r.text and "Adresse e-mail invalide." in r.text and "Choix invalide." in r.text
+
+
+def test_honeypot_and_speed_trap(client):
+    with SessionLocal() as db:
+        before = db.query(Submission).count()
+    r = submit(client, "contact", {"nom": "Bot", "prenom": "Bot", "email": "bot@example.org", "sujet": "x", "message": "x"}, website="http://spam")
+    assert r.status_code == 200 and "—" in r.text
+    config.FORM_MIN_SECONDS = 3
+    r = submit(client, "contact", {"nom": "Bot", "prenom": "Bot", "email": "bot@example.org", "sujet": "x", "message": "x"})
+    config.FORM_MIN_SECONDS = 0
+    with SessionLocal() as db:
+        assert db.query(Submission).count() == before
+
+
+def test_csrf_required(client):
+    r = client.post("/fr/formulaire/contact", data={"nom": "a", "prenom": "b", "email": "a@example.org", "sujet": "s", "message": "m", "consent": "on"})
+    assert r.status_code == 400
+
+
+def test_rate_limit(client):
+    old = config.FORM_RATE_PER_HOUR
+    config.FORM_RATE_PER_HOUR = 1
+    c = TestClient(app, headers={"x-forwarded-for": "203.0.113.77"})
+    data = {"email": "rl@example.org", "langue": "Français"}
+    assert submit(c, "newsletter", data).status_code == 200
+    assert submit(c, "newsletter", data).status_code == 429
+    config.FORM_RATE_PER_HOUR = old
+
+
+def test_xss_is_escaped(client):
+    r = submit(client, "contact", {"nom": "<script>alert(1)</script>", "prenom": "X", "email": "x@example.org", "sujet": "s", "message": "m"})
+    ref = re.search(r"ADS-CON-[\w-]+", r.text).group(0)
+    adm = login("xss-admin@example.org", "president")
+    with SessionLocal() as db:
+        sid = db.scalar(select(Submission.id).where(Submission.reference == ref))
+    html = adm.get(f"/admin/demandes/{sid}").text
+    assert "<script>alert(1)</script>" not in html and "&lt;script&gt;" in html
+    from app.web import render_md
+    assert "<script>" not in str(render_md("<script>x</script> [a](javascript:alert(1))"))
+
+
+# ------------------------------------------------------------------ administration
+
+def test_login_lockout_and_first_login_flow(client):
+    make_user("lock@example.org", "secretaire")
+    for _ in range(5):
+        html = client.get("/admin/connexion").text
+        client.post("/admin/connexion", data={"csrf": csrf_of(html), "email": "lock@example.org", "password": "mauvais"})
+    html = client.get("/admin/connexion").text
+    r = client.post("/admin/connexion", data={"csrf": csrf_of(html), "email": "lock@example.org", "password": PW})
+    assert r.status_code == 401  # verrouillé malgré le bon mot de passe
+
+    # Premier login : mot de passe provisoire → changement obligatoire → activation 2FA obligatoire
+    with SessionLocal() as db:
+        u = User(email="new@example.org", role="tresorier", password_hash=hash_password("Provisoire-123!"), must_change_password=True)
+        db.add(u)
+        db.commit()
+    c = TestClient(app)
+    html = c.get("/admin/connexion").text
+    c.post("/admin/connexion", data={"csrf": csrf_of(html), "email": "new@example.org", "password": "Provisoire-123!"})
+    r = c.get("/admin/", follow_redirects=False)
+    assert r.headers["location"] == "/admin/mot-de-passe"
+    html = c.get("/admin/mot-de-passe").text
+    r = c.post("/admin/mot-de-passe", data={"csrf": csrf_of(html), "current": "Provisoire-123!", "new": "court", "confirm": "court"})
+    assert "12 caractères" in r.text
+    c.post("/admin/mot-de-passe", data={"csrf": csrf_of(html), "current": "Provisoire-123!", "new": PW, "confirm": PW})
+    r = c.get("/admin/", follow_redirects=False)
+    assert r.headers["location"] == "/admin/2fa/activer"
+    html = c.get("/admin/2fa/activer").text
+    with SessionLocal() as db:
+        secret = db.scalar(select(User).where(User.email == "new@example.org")).totp_secret
+    c.post("/admin/2fa/activer", data={"csrf": csrf_of(html), "code": pyotp.TOTP(secret).now()})
+    assert c.get("/admin/", follow_redirects=False).status_code == 200
+
+
+def test_member_volunteer_partner_material_project_task():
+    adm = login("pres@example.org", "president")
+    # Création d'un membre
+    r = admin_post(adm, "/admin/m/membres/nouveau", {"nom": "Fictif", "prenom": "Membre", "email": "m@example.org", "pays": "France",
+                                                     "type_adhesion": "membre actif", "statut": "validé", "cotisation_payee": "on"})
+    assert r.status_code == 303
+    # Bénévole : formulaire public puis conversion en fiche
+    pub = TestClient(app)
+    r = submit(pub, "benevolat", {"nom": "Bene", "prenom": "Vole", "email": "bv@example.org", "pays": "Éthiopie", "competences": "Logistique",
+                                  "disponibilites": "Week-ends", "langues": "somali, français", "domaines[]": ["Solidarité humanitaire"]})
+    ref = re.search(r"ADS-BEN-[\w-]+", r.text).group(0)
+    with SessionLocal() as db:
+        sid = db.scalar(select(Submission.id).where(Submission.reference == ref))
+    r = admin_post(adm, f"/admin/demandes/{sid}", {"status": "traité", "convert": "on"})
+    assert r.headers["location"].startswith("/admin/m/benevoles/")
+    # Partenariat
+    assert admin_post(adm, "/admin/m/partenaires/nouveau", {"organisation": "Fondation Fictive", "pays": "France", "type": "fondation", "statut": "piste"}).status_code == 303
+    # Don de matériel
+    r = submit(pub, "don_materiel", {"nom": "Don", "prenom": "Ateur", "email": "d@example.org", "type_materiel": "Fauteuil roulant",
+                                     "description": "2 fauteuils pliants", "quantite": "2", "etat": "Bon état", "localisation": "Rennes, France"})
+    assert "ADS-MAT-" in r.text
+    assert admin_post(adm, "/admin/m/stocks/nouveau", {"article": "Fauteuil pliant", "categorie": "fauteuil roulant", "quantite": "2", "etat": "bon", "statut": "en stock"}).status_code == 303
+    # Projet puis tâche assignée avec notification
+    r = admin_post(adm, "/admin/m/projets/nouveau", {"titre": "Projet fictif", "programme": "AMIRA HOPE", "pays": "Somaliland",
+                                                     "budget_previsionnel": "12500,50", "statut": "en préparation"})
+    pid = int(r.headers["location"].rsplit("/", 1)[1])
+    r = admin_post(adm, "/admin/m/taches/nouveau", {"titre": "Rédiger la note", "projet_id": str(pid), "assigne_a": "sec@example.org",
+                                                    "echeance": "2027-01-15", "priorite": "haute", "statut": "à faire", "notify": "on"})
+    assert r.status_code == 303
+    with SessionLocal() as db:
+        assert db.scalar(select(MODELS["projets"]).where(MODELS["projets"].id == pid)).budget_previsionnel == 12500.50
+        assert db.scalar(select(Outbox).where(Outbox.to == "sec@example.org", Outbox.subject.contains("Rédiger la note")))
+    # Validation côté serveur dans l'administration
+    r = admin_post(adm, "/admin/m/projets/nouveau", {"titre": "", "statut": "inventé"})
+    assert r.status_code == 422
+
+
+def test_permissions_least_privilege():
+    # Bénévole : ni membres, ni demandes
+    b = login("benevole@example.org", "benevole")
+    assert b.get("/admin/m/membres").status_code == 403
+    assert b.get("/admin/demandes").status_code == 403
+    assert b.get("/admin/m/taches").status_code == 200
+    assert admin_post(b, "/admin/m/taches/nouveau", {"titre": "x"}).status_code == 403
+    # Secrétaire : voit les demandes mais pas les confidentielles
+    s = login("sec2@example.org", "secretaire")
+    html = s.get("/admin/demandes").text
+    assert "ADS-CON-" in html and "ADS-AID-" not in html
+    with SessionLocal() as db:
+        aid = db.scalar(select(Submission.id).where(Submission.form_type == "aide"))
+    assert s.get(f"/admin/demandes/{aid}").status_code == 404
+    # Trésorier : pas de bénéficiaires ; pas de gestion des utilisateurs
+    t = login("treso@example.org", "tresorier")
+    assert t.get("/admin/m/beneficiaires").status_code == 403
+    assert t.get("/admin/utilisateurs").status_code == 403
+    assert t.get("/admin/m/finances").status_code == 200
+    # Auditeur : lecture et export, aucune modification
+    a = login("audit@example.org", "auditeur")
+    assert a.get("/admin/m/finances/export.csv").status_code == 200
+    assert admin_post(a, "/admin/m/finances/nouveau", {"date_operation": "2026-12-01", "libelle": "x", "sens": "recette", "montant": "1"}).status_code == 403
+    # Directeur ne peut pas créer de super-administrateur
+    d = login("dir@example.org", "president")
+    assert admin_post(d, "/admin/utilisateurs", {"email": "evil@example.org", "role": "super_admin"}).status_code == 400
+
+
+def test_antenna_isolation():
+    A, P = MODELS["antennes"], MODELS["projets"]
+    with SessionLocal() as db:
+        a1, a2 = db.scalars(select(A.id).order_by(A.id).limit(2)).all()
+        db.add_all([P(titre="Projet antenne 1", antenne_id=a1), P(titre="Projet antenne 2", antenne_id=a2)])
+        db.commit()
+        p2 = db.scalar(select(P.id).where(P.titre == "Projet antenne 2"))
+    r = login("resp@example.org", "resp_antenne", antenna_id=a1)
+    html = r.get("/admin/m/projets").text
+    assert "Projet antenne 1" in html and "Projet antenne 2" not in html
+    assert r.get(f"/admin/m/projets/{p2}").status_code == 404
+    # une création est forcée sur son antenne
+    admin_post(r, "/admin/m/projets/nouveau", {"titre": "Créé par resp", "antenne_id": str(a2)})
+    with SessionLocal() as db:
+        assert db.scalar(select(P.antenne_id).where(P.titre == "Créé par resp")) == a1
+
+
+def test_beneficiary_no_medical_and_api_exclusion():
+    adm = login("pres3@example.org", "president")
+    html = adm.get("/admin/m/beneficiaires/nouveau").text
+    assert "aucune donnée médicale" in html.lower()
+    # API
+    c = TestClient(app)
+    assert c.get("/api/v1/modules").status_code == 401
+    admin_post(login("root@example.org", "super_admin"), "/admin/api", {"name": "NEXUS 17"})
+    # le jeton n'est affiché qu'une fois : on le crée directement pour le test
+    from app.models import ApiToken
+    from app.security import hash_token
+    with SessionLocal() as db:
+        db.add(ApiToken(name="test", token_hash=hash_token("adsp_test")))
+        db.commit()
+    h = {"Authorization": "Bearer adsp_test"}
+    mods = c.get("/api/v1/modules", headers=h).json()
+    keys = {m["key"] for m in mods}
+    assert "projets" in keys and "beneficiaires" not in keys and "membres" not in keys
+    assert c.get("/api/v1/modules/beneficiaires", headers=h).status_code == 404
+    assert c.get("/api/v1/modules/projets", headers=h).json()["total"] >= 1
+    assert c.get("/api/v1/statistiques/demandes", headers=h).status_code == 200
+
+
+def test_exports_csv_xlsx():
+    adm = login("exp@example.org", "president")
+    r = adm.get("/admin/m/projets/export.csv")
+    assert r.status_code == 200 and "titre" in r.text.splitlines()[0]
+    r = adm.get("/admin/m/projets/export.xlsx")
+    ws = load_workbook(io.BytesIO(r.content)).active
+    assert ws.cell(1, 2).value == "titre" and ws.max_row >= 2
+    r = adm.get("/admin/demandes/export.xlsx")
+    assert load_workbook(io.BytesIO(r.content)).active.max_row >= 2
+    assert adm.get("/admin/rapports?fmt=xlsx").status_code == 200
+    # import CSV
+    html = adm.get("/admin/m/financeurs").text
+    files = {"file": ("f.csv", "nom;type;pays\nFondation Test;fondation;France\nSans type;inventé;France\n".encode(), "text/csv")}
+    adm.post("/admin/m/financeurs/import", data={"csrf": csrf_of(html)}, files=files)
+    with SessionLocal() as db:
+        assert db.scalar(select(MODELS["financeurs"]).where(MODELS["financeurs"].nom == "Fondation Test"))
+        assert not db.scalar(select(MODELS["financeurs"]).where(MODELS["financeurs"].nom == "Sans type"))
+
+
+def test_backup_restore_roundtrip():
+    root = login("root2@example.org", "super_admin")
+    data = root.get("/admin/sauvegarde/telecharger").content
+    with SessionLocal() as db:
+        n_before = db.query(Submission).count()
+        db.query(Submission).delete()
+        db.commit()
+        assert db.query(Submission).count() == 0
+    html = root.get("/admin/sauvegarde").text
+    r = root.post("/admin/sauvegarde/restaurer", data={"csrf": csrf_of(html), "confirm": "RESTAURER"},
+                  files={"file": ("s.json", data, "application/json")}, follow_redirects=False)
+    assert r.headers["location"] == "/admin/connexion"
+    with SessionLocal() as db:
+        assert db.query(Submission).count() == n_before
+
+
+def test_persistence_after_restart():
+    with SessionLocal() as db:
+        n = db.query(Submission).count()
+    with TestClient(app) as c2:  # nouveau cycle de démarrage complet
+        assert c2.get("/health").json()["status"] == "ok"
+    with SessionLocal() as db:
+        assert db.query(Submission).count() == n > 0
+
+
+def test_retention_purge():
+    from datetime import datetime, timedelta
+    with SessionLocal() as db:
+        db.add(Submission(reference="ADS-OLD-1", form_type="contact", data={}, retention_until=datetime.utcnow() - timedelta(days=1)))
+        db.commit()
+    adm = login("purge@example.org", "president")
+    admin_post(adm, "/admin/retention", {})
+    with SessionLocal() as db:
+        assert not db.scalar(select(Submission).where(Submission.reference == "ADS-OLD-1"))
+
+
+def test_audit_log_and_headers():
+    adm = login("log@example.org", "president")
+    html = adm.get("/admin/journal").text
+    assert "connexion" in html and "creation" in html
+    r = adm.get("/admin/")
+    assert r.headers["cache-control"] == "no-store" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
+def test_translation_override_from_admin():
+    root = login("tr@example.org", "president")
+    html = root.get("/admin/traductions?lang=en").text
+    root.post("/admin/traductions", data={"csrf": csrf_of(html), "lang": "en", "k::Faire un don": "Give now"})
+    assert "Give now" in TestClient(app).get("/en/").text
+
+
+def test_preview_password_protects_site():
+    config.PREVIEW_PASSWORD = "apercu"
+    try:
+        c = TestClient(app)
+        assert c.get("/fr/").status_code == 401
+        assert c.get("/fr/", auth=("x", "apercu")).status_code == 200
+        assert c.get("/health").status_code == 200
+    finally:
+        config.PREVIEW_PASSWORD = ""

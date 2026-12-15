@@ -1,0 +1,6 @@
+{% extends "admin/abase.html" %}{% block title %}E-mails{% endblock %}
+{% block content %}<h1>E-mails (accusés de réception et notifications)</h1>
+{% if not smtp %}<p class="notice warn">La messagerie n'est pas encore configurée (variables SMTP_*). Les e-mails sont conservés ici, en attente ; ils partiront dès la configuration.</p>{% endif %}
+<form method="post" class="toolbar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small">Envoyer les e-mails en attente</button></form>
+<div class="tblwrap"><table class="tbl"><tr><th>Date</th><th>À</th><th>Objet</th><th>Statut</th><th>Erreur</th></tr>
+{% for m in rows %}<tr><td>{{ m.created_at.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ m.to }}</td><td>{{ m.subject }}</td><td>{{ m.status }}</td><td class="small">{{ m.error }}</td></tr>{% else %}<tr><td colspan="5">Aucun e-mail.</td></tr>{% endfor %}</table></div>{% endblock %}

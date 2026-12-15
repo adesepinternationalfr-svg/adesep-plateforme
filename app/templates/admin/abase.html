@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>{% block title %}Administration{% endblock %} — ADESEP</title><link rel="stylesheet" href="/static/css/site.css"></head>
+<body>
+<div class="adm">
+<aside>
+  <a href="/admin/" class="brand-foot">ADESEP · Gestion</a>
+  <p class="small">{{ user.full_name or user.email }}<br>{{ ROLES[user.role] }}</p>
+  <a href="/admin/">Tableau de bord</a>
+  {% if can(user,'submissions') %}<a href="/admin/demandes">Demandes reçues</a>{% endif %}
+  {% if can(user,'projets','export') %}<a href="/admin/rapports">Rapports</a>{% endif %}
+  <h2>Modules</h2>
+  {% for e in ENTITIES if can(user, e.key) %}<a href="/admin/m/{{ e.key }}">{{ e.label }}</a>{% endfor %}
+  <h2>Site</h2>
+  {% if can(user,'pages') %}<a href="/admin/pages">Pages</a>{% endif %}
+  {% if can(user,'pages','edit') %}<a href="/admin/traductions">Traductions</a>{% endif %}
+  {% if can(user,'submissions','edit') %}<a href="/admin/envois">E-mails envoyés</a>{% endif %}
+  <h2>Sécurité</h2>
+  {% if can(user,'users') %}<a href="/admin/utilisateurs">Utilisateurs et rôles</a>{% endif %}
+  {% if can(user,'audit') %}<a href="/admin/journal">Journal des opérations</a>{% endif %}
+  {% if can(user,'backup') %}<a href="/admin/sauvegarde">Sauvegarde</a>{% endif %}
+  {% if can(user,'settings') %}<a href="/admin/api">Jetons API</a>{% endif %}
+  <a href="/admin/mot-de-passe">Mon mot de passe</a>
+  <a href="/fr/" target="_blank" rel="noopener">Voir le site</a>
+  <form method="post" action="/admin/deconnexion"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small sec">Se déconnecter</button></form>
+</aside>
+<main>
+{% if request.session.get('flash') %}<p class="flash" role="status">{{ request.session.pop('flash') }}</p>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</div>
+<script src="/static/js/site.js" defer></script>
+</body></html>
