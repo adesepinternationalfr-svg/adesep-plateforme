@@ -495,3 +495,96 @@ def test_impact_page_aggregated_and_honest(client):
         db.commit()
     html = client.get("/fr/impact").text
     assert "non publié sous 5" not in html and "BEN-TEST" not in html
+
+
+# ------------------------------------------------------------------ vie associative, dossiers, éthique
+
+def _member(db, nom, statut="validé", type_="membre actif", until=None, email=None):
+    from datetime import date
+    M = MODELS["membres"]
+    m = M(nom=nom, prenom="Test", statut=statut, type_adhesion=type_, email=email or f"{nom.lower()}@example.org",
+          numero_adherent=f"ADS-M-2099-{nom[:4]}", carte_token=f"tok-{nom}-0123456789", valide_jusqu=until or date(2099, 12, 31))
+    db.add(m)
+    db.flush()
+    return m.id
+
+
+def test_general_assembly_rules():
+    from datetime import date, datetime, timedelta
+    from app.models import Assemblee, Resolution
+    with SessionLocal() as db:
+        ids = [_member(db, f"Votant{i}") for i in range(6)]
+        hon = _member(db, "Honneur", type_="membre d'honneur")
+        exp = _member(db, "Expire", until=date(2026, 1, 1))
+        db.commit()
+    s = login("secag@example.org", "secretaire")
+    when = (datetime.now() + timedelta(days=5)).strftime("%Y-%m-%dT18:00")
+    r = admin_post(s, "/admin/assemblees", {"type": "AGE", "titre": "AGE test", "date_reunion": when, "lieu": "Rennes", "ordre_du_jour": "1. Modification des statuts"})
+    aid = int(r.headers["location"].rsplit("/", 1)[1])
+    html = s.get(f"/admin/assemblees/{aid}").text
+    assert "Votant0" in html and "Honneur" not in html and "Expire" not in html  # droit de vote (art. 6 et 16)
+    admin_post(s, f"/admin/assemblees/{aid}/convoquer", {})
+    assert "moins de 15 jours" in s.get(f"/admin/assemblees/{aid}").text
+    with SessionLocal() as db:
+        assert db.scalar(select(Outbox).where(Outbox.to == "votant0@example.org", Outbox.subject.contains("Convocation")))
+    # 3 procurations au même mandataire : refusé
+    data = {f"mode_{ids[0]}": "présent"}
+    for i in ids[1:4]:
+        data[f"mode_{i}"], data[f"mand_{i}"] = "représenté", str(ids[0])
+    admin_post(s, f"/admin/assemblees/{aid}/presences", data)
+    assert "2 au maximum" in s.get(f"/admin/assemblees/{aid}").text
+    # 4 présents + 2 représentés = 6 votants
+    data = {f"mode_{i}": "présent" for i in ids[:4]}
+    data.update({f"mode_{ids[4]}": "représenté", f"mand_{ids[4]}": str(ids[0]), f"mode_{ids[5]}": "représenté", f"mand_{ids[5]}": str(ids[1])})
+    admin_post(s, f"/admin/assemblees/{aid}/presences", data)
+    admin_post(s, f"/admin/assemblees/{aid}/resolutions", {"texte": "Modification de l'article 13", "majorite": "deux_tiers", "pour": "3", "contre": "3", "abstention": "0"})
+    admin_post(s, f"/admin/assemblees/{aid}/resolutions", {"texte": "Modification bis", "majorite": "deux_tiers", "pour": "4", "contre": "2", "abstention": "0"})
+    admin_post(s, f"/admin/assemblees/{aid}/resolutions", {"texte": "Approbation simple", "majorite": "simple", "pour": "3", "contre": "1", "abstention": "2"})
+    admin_post(s, f"/admin/assemblees/{aid}/resolutions", {"texte": "Trop de voix", "majorite": "simple", "pour": "7", "contre": "0", "abstention": "0"})
+    with SessionLocal() as db:
+        res = db.scalars(select(Resolution).where(Resolution.assemblee_id == aid).order_by(Resolution.ordre)).all()
+        # 3/6 < 2/3 rejetée ; 4/6 = 2/3 adoptée ; 3/6 pas > moitié → rejetée ; 4e refusée (7 > 6 votants)
+        assert [r.resultat for r in res] == ["rejetée", "adoptée", "rejetée"]
+    pv = s.get(f"/admin/assemblees/{aid}/pv").text
+    assert "Projet de procès-verbal" in pv and "Résolution adoptée" in pv and "Test Votant4 par Test Votant0" in pv
+    assert "ADS-M-2099" in s.get("/admin/registre-membres").text
+    assert login("bv3@example.org", "benevole").get("/admin/assemblees").status_code == 403
+
+
+def test_humanitarian_case_workflow():
+    g = login("gest@example.org", "gestionnaire")
+    r = admin_post(g, "/admin/m/dossiers/nouveau", {"beneficiaire_code": "BEN-0001", "public": "enfant", "gestionnaire": "gest@example.org",
+                                                    "etape": "1 réception", "priorite": "haute", "programme": "Mère, Enfant et Handicap"})
+    did = int(r.headers["location"].rsplit("/", 1)[1])
+    D = MODELS["dossiers"]
+    with SessionLocal() as db:
+        assert re.fullmatch(r"ADS-D-\d{4}-\d{4}", db.get(D, did).numero)
+    base = {"beneficiaire_code": "BEN-0001", "public": "enfant", "gestionnaire": "gest@example.org", "priorite": "haute"}
+    # mise en œuvre interdite sans autorisation parentale pour un enfant
+    assert admin_post(g, f"/admin/m/dossiers/{did}", {**base, "etape": "5 mise en œuvre"}).status_code == 422
+    admin_post(g, f"/admin/m/dossiers/{did}", {**base, "etape": "5 mise en œuvre", "autorisation_parentale": "on", "autorisation_ref": "Classeur A"})
+    admin_post(g, f"/admin/dossiers/{did}/evenement", {"type": "correspondance", "texte": "Courrier envoyé à l'hôpital partenaire"})
+    # clôture interdite sans évaluation des résultats
+    assert admin_post(g, f"/admin/m/dossiers/{did}", {**base, "etape": "7 clôturé", "autorisation_parentale": "on"}).status_code == 422
+    admin_post(g, f"/admin/m/dossiers/{did}", {**base, "etape": "7 clôturé", "autorisation_parentale": "on", "resultats": "Orientation réalisée"})
+    html = g.get(f"/admin/m/dossiers/{did}").text
+    assert "1 réception → 5 mise en œuvre" in html and "Courrier envoyé" in html and "5 mise en œuvre → 7 clôturé" in html
+    with SessionLocal() as db:
+        assert db.get(D, did).date_cloture
+    assert login("sec3@example.org", "secretaire").get("/admin/m/dossiers").status_code == 403
+    assert login("treso3@example.org", "tresorier").get(f"/admin/m/dossiers/{did}").status_code == 403
+
+
+def test_ethics_registers():
+    p = login("pres-eth@example.org", "president")
+    r = admin_post(p, "/admin/m/risques/nouveau", {"titre": "Détournement de dons en espèces", "categorie": "fraude", "probabilite": "3", "gravite": "4", "statut": "ouvert"})
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    with SessionLocal() as db:
+        assert db.get(MODELS["risques"], rid).criticite == 12
+    assert admin_post(p, "/admin/m/risques/nouveau", {"titre": "x", "categorie": "fraude", "probabilite": "9", "gravite": "1"}).status_code == 422
+    assert admin_post(p, "/admin/m/incidents/nouveau", {"date_incident": "2026-12-01", "type": "fraude", "description": "Test fictif"}).status_code == 303
+    assert login("sec4@example.org", "secretaire").get("/admin/m/incidents").status_code == 403
+    assert login("coord2@example.org", "coordinateur").get("/admin/m/conflits").status_code == 403
+    a = login("aud2@example.org", "auditeur")
+    assert a.get("/admin/m/incidents").status_code == 200
+    assert admin_post(a, "/admin/m/incidents/nouveau", {"date_incident": "2026-12-01", "type": "fraude", "description": "x"}).status_code == 403

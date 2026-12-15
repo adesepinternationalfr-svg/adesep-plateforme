@@ -1,6 +1,6 @@
 # État réel des fonctionnalités — cahier des charges V2.0 (42 sections)
 
-État au 16 décembre 2026 (mise à jour : sections 25, 30, 36 et 38). Légende : **OT** opérationnelle et testée (test automatisé) · **DNT** développée, non testée · **ED** en développement · **AC** en attente de connexion (compte ou service à ouvrir par l'association) · **AJ** en attente de validation juridique · **IF** intégration future.
+État au 16 décembre 2026 (mises à jour : sections 25, 26, 30, 36, 38 et 39). Légende : **OT** opérationnelle et testée (test automatisé) · **DNT** développée, non testée · **ED** en développement · **AC** en attente de connexion (compte ou service à ouvrir par l'association) · **AJ** en attente de validation juridique · **IF** intégration future.
 
 ## Phase 1 — Site institutionnel, identité, multilingue, formulaires
 
@@ -42,8 +42,9 @@
 |---|---|---|
 | Espaces personnels (adhérents, bénévoles, donateurs, partenaires, salariés…) | 24 | ED |
 | Numéro d'adhérent attribué à la validation, carte avec QR (page de vérification sans donnée personnelle), historique des cotisations, prolongation de validité, attestation imprimable, alerte d'adhésions expirées | 25 | OT |
-| Convocations aux AG, votes, procès-verbaux, registre des membres | 25 | ED |
-| Dossiers humanitaires avec circuit complet (réception → clôture) | 26 | ED (fiche bénéficiaire sans donnée médicale : OT) |
+| Assemblées (AGO, AGE, CA) : convocations par e-mail aux seuls membres à jour (hors membres d'honneur), alerte si moins de 15 jours, feuille de présence, procurations (2 au maximum), votes à la majorité simple ou aux deux tiers selon les statuts, projet de PV imprimable, registre des membres | 25 | OT |
+| Vote électronique à distance | 25 | IF (non prévu par les statuts : nécessiterait une modification) |
+| Dossiers humanitaires : numéro unique, gestionnaire, public, critères de vulnérabilité, besoins, 8 étapes de la réception à l'archivage, historique horodaté (démarches, correspondances, décisions, changements d'étape), autorisation parentale obligatoire avant la mise en œuvre pour un enfant, budget individuel, financements, décision, clôture impossible sans évaluation des résultats ; cloisonnement par antenne | 26 | OT |
 | Coordination médicale internationale | 27 | AJ (AIPD + hébergeur certifié HDS avant toute donnée médicale) |
 | Multidevise (EUR, USD, ETB, DJF, SOS, SLSH, GBP, SAR, AED), taux et date de change conservés, conversion automatique en euros | 30 | OT |
 | Double validation au-delà d'un seuil (1 000 € par défaut, réglable), par une autre personne habilitée ; alerte au tableau de bord | 30 | OT |
@@ -53,7 +54,9 @@
 | Logistique internationale et douanes : palettes, conteneurs, devis, assurance | 32 | ED (expéditions de base : OT) |
 | Ressources humaines | 33 | ED |
 | Gouvernance des antennes et calendrier d'obligations par pays | 34 | ED |
-| Protection, éthique, registre des risques, incidents | 39 | ED (signalement confidentiel : OT) |
+| Registre des risques (criticité = probabilité × gravité), incidents et plaintes (traitement confidentiel), déclarations de conflits d'intérêts ; accès limité à la direction et à l'audit | 39 | OT |
+| Signalement confidentiel en ligne | 39 | OT |
+| Vérification des partenaires, procédure d'audit interne | 39 | ED |
 | Page publique « Notre impact » : chiffres agrégés et anonymes, réalisé distinct de l'objectif, bénéficiaires non publiés en dessous de 5 | 38 | OT |
 | Délais de traitement, satisfaction des bénéficiaires, rapports anonymisés | 38 | ED |
 
@@ -73,7 +76,7 @@
 
 | Élément | État |
 |---|---|
-| 28 tests automatisés (tous réussis) | OT |
+| 31 tests automatisés (tous réussis) | OT |
 | Rapport de sécurité | Fourni (docs/SECURITE.md) |
 | Déploiement privé (Render + Supabase, UE) | AC : comptes à créer par l'association |
 | Nom de domaine | AC : disponibilité non vérifiable automatiquement, achat soumis à votre accord |

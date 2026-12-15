@@ -10,6 +10,8 @@
   <a href="/admin/">Tableau de bord</a>
   {% if can(user,'submissions') %}<a href="/admin/demandes">Demandes reçues</a>{% endif %}
   {% if can(user,'projets','export') %}<a href="/admin/rapports">Rapports</a>{% endif %}
+  {% if can(user,'assemblees') %}<a href="/admin/assemblees">Assemblées et conseils</a>{% endif %}
+  {% if can(user,'membres') %}<a href="/admin/registre-membres">Registre des membres</a>{% endif %}
   <h2>Modules</h2>
   {% for e in ENTITIES if can(user, e.key) %}<a href="/admin/m/{{ e.key }}">{{ e.label }}</a>{% endfor %}
   <h2>Site</h2>

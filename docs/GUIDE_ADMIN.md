@@ -53,3 +53,16 @@ Administration → Sauvegarde → Télécharger : à conserver dans un dossier �
 ## Finances (nouveau)
 - Saisir le montant **dans sa devise** avec le taux de change du jour et sa date ; le montant en euros est calculé.
 - Au-delà de 1 000 € (variable `FIN_DOUBLE_VALIDATION_EUR`), l'opération est « à valider » : une **autre personne** (président, trésorier, directeur exécutif) doit la valider.
+
+## Assemblées et conseils (nouveau)
+1. **Préparer** : type (AGO, AGE, CA), date, lieu, ordre du jour.
+2. **Convoquer** : un e-mail par membre ayant le droit de vote (adhésion validée et à jour à la date de la réunion, hors membres d'honneur). Une alerte apparaît si la convocation part moins de 15 jours avant (art. 16).
+3. **Feuille de présence** : présent, représenté (avec le mandataire, 2 procurations au maximum) ou absent.
+4. **Votes** : saisir pour, contre et abstentions. Le résultat est calculé sur les présents et représentés : majorité simple (art. 16), deux tiers pour modifier les statuts ou dissoudre (art. 17 et 18).
+5. **Projet de PV** : à relire, imprimer et faire signer par le Président et la Secrétaire générale. Ranger ensuite le PV signé dans le module Documents.
+
+## Dossiers humanitaires (nouveau)
+Étapes : 1 réception → 2 évaluation → 3 recherche de solutions → 4 décision → 5 mise en œuvre → 6 suivi → 7 clôture → 8 archivage. Chaque changement d'étape est enregistré dans l'historique. Pour un enfant, l'autorisation parentale est exigée avant la mise en œuvre. La clôture exige une évaluation des résultats. **Aucune donnée médicale.**
+
+## Éthique (nouveau)
+Registre des risques, incidents et plaintes, conflits d'intérêts : réservés au Président, au Directeur exécutif (sans suppression) et à l'auditeur (lecture). Une personne mise en cause ne doit ni instruire ni consulter le dossier qui la concerne.

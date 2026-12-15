@@ -1,0 +1,6 @@
+{% extends "admin/abase.html" %}{% block title %}Registre des membres{% endblock %}
+{% block content %}<p class="noprint toolbar"><span class="small">Registre tenu par la Secrétaire générale (statuts, art. 12). Imprimer ou exporter depuis le module Membres.</span></p>
+<h1>Registre des membres — {{ today.strftime('%d/%m/%Y') }}</h1>
+<table class="tbl"><tr><th>N°</th><th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Adhésion</th><th>Statut</th><th>Valide jusqu'au</th></tr>
+{% for m in rows %}<tr><td class="mono">{{ m.numero_adherent }}</td><td>{{ m.nom }}</td><td>{{ m.prenom }}</td><td>{{ m.type_adhesion }}</td><td>{{ m.date_adhesion.strftime('%d/%m/%Y') if m.date_adhesion else '' }}</td><td>{{ m.statut }}</td><td>{{ m.valide_jusqu.strftime('%d/%m/%Y') if m.valide_jusqu else '' }}</td></tr>
+{% else %}<tr><td colspan="7">Aucun membre validé.</td></tr>{% endfor %}</table>{% endblock %}

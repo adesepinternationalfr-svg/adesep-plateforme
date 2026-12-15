@@ -1,0 +1,32 @@
+{% extends "admin/abase.html" %}{% block title %}{{ a.titre }}{% endblock %}
+{% block content %}<h1>{{ a.titre }}</h1>
+<p>{{ {'AGO':'Assemblée générale ordinaire','AGE':'Assemblée générale extraordinaire','CA':"Conseil d'administration"}[a.type] }} · {{ a.date_reunion.strftime('%d/%m/%Y à %H h %M') }} · {{ a.lieu }} · statut : <strong>{{ a.statut }}</strong>
+{% if a.convoquee_le %} · convoquée le {{ a.convoquee_le.strftime('%d/%m/%Y') }} ({{ delay }} jours avant){% endif %}</p>
+{% if a.type != 'CA' and a.convoquee_le and delay < 15 %}<p class="notice warn">Délai de convocation inférieur à 15 jours (statuts, art. 16).</p>{% endif %}
+<h2>Ordre du jour</h2><pre class="mono">{{ a.ordre_du_jour }}</pre>
+<div class="toolbar">{% if can(user,'assemblees','edit') and a.type != 'CA' %}<form method="post" action="/admin/assemblees/{{ a.id }}/convoquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" data-confirm="Préparer les convocations par e-mail pour les {{ voters|length }} membre(s) à jour de cotisation ?">Convoquer les membres ({{ voters|length }})</button></form>{% endif %}
+<a class="btn small sec" href="/admin/assemblees/{{ a.id }}/pv">Projet de procès-verbal</a></div>
+{% if a.type != 'CA' %}<h2>Feuille de présence — {{ present }} présent(s), {{ represented }} représenté(s)</h2>
+<p class="small">Liste des membres ayant le droit de vote à la date de la réunion (adhésion validée et à jour, hors membres d'honneur).</p>
+<form method="post" action="/admin/assemblees/{{ a.id }}/presences"><input type="hidden" name="csrf" value="{{ csrf }}">
+<table class="tbl"><tr><th>N°</th><th>Membre</th><th>Situation</th><th>Mandataire si représenté</th></tr>
+{% for m in voters %}{% set p = pres.get(m.id) %}<tr><td class="mono">{{ m.numero_adherent }}</td><td>{{ m.prenom }} {{ m.nom }}</td>
+<td><select name="mode_{{ m.id }}" aria-label="Situation">{% for x in ['absent','présent','représenté'] %}<option {% if p and p.mode==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></td>
+<td><select name="mand_{{ m.id }}" aria-label="Mandataire"><option value="">—</option>{% for o in voters if o.id != m.id %}<option value="{{ o.id }}" {% if p and p.mandataire_id==o.id %}selected{% endif %}>{{ o.prenom }} {{ o.nom }}</option>{% endfor %}</select></td></tr>
+{% else %}<tr><td colspan="4">Aucun membre à jour de cotisation à cette date.</td></tr>{% endfor %}</table>
+{% if can(user,'assemblees','edit') and voters %}<p><button class="btn small">Enregistrer la feuille de présence</button></p>{% endif %}</form>{% endif %}
+<h2>Résolutions et votes</h2>
+<table class="tbl"><tr><th>N°</th><th>Résolution</th><th>Majorité</th><th>Pour</th><th>Contre</th><th>Abst.</th><th>Résultat</th></tr>
+{% for r in res %}<tr><td>{{ r.ordre }}</td><td>{{ r.texte }}</td><td>{{ 'deux tiers' if r.majorite=='deux_tiers' else 'simple' }}</td><td>{{ r.pour }}</td><td>{{ r.contre }}</td><td>{{ r.abstention }}</td><td><strong>{{ r.resultat }}</strong></td></tr>{% else %}<tr><td colspan="7">Aucune résolution.</td></tr>{% endfor %}</table>
+{% if can(user,'assemblees','edit') %}<form method="post" action="/admin/assemblees/{{ a.id }}/resolutions" class="form"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="rt">Texte de la résolution</label><textarea id="rt" name="texte" rows="2" required></textarea></div>
+<div class="grid2"><div class="field"><label for="mj">Majorité requise</label><select id="mj" name="majorite"><option value="simple">Simple (art. 16)</option><option value="deux_tiers">Deux tiers — statuts, dissolution (art. 17, 18)</option></select></div>
+{% if a.type == 'CA' %}<div class="field"><label for="vt">Membres du CA présents</label><input id="vt" name="votants" type="number" min="0" required></div>{% endif %}
+<div class="field"><label for="po">Pour</label><input id="po" name="pour" type="number" min="0" value="0"></div>
+<div class="field"><label for="co">Contre</label><input id="co" name="contre" type="number" min="0" value="0"></div>
+<div class="field"><label for="ab">Abstention</label><input id="ab" name="abstention" type="number" min="0" value="0"></div></div>
+<button class="btn small">Enregistrer le vote</button></form>
+<h2>Notes pour le procès-verbal</h2><form method="post" action="/admin/assemblees/{{ a.id }}/notes" class="form"><input type="hidden" name="csrf" value="{{ csrf }}">
+<textarea name="pv_notes" rows="6" aria-label="Notes">{{ a.pv_notes }}</textarea>
+<p class="toolbar"><select name="statut" aria-label="Statut">{% for x in ['préparation','convoquée','tenue','PV signé'] %}<option {% if a.statut==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select><button class="btn small">Enregistrer</button></p></form>{% endif %}
+<p><a href="/admin/assemblees">← Toutes les réunions</a></p>{% endblock %}

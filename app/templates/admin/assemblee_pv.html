@@ -1,0 +1,10 @@
+{% extends "admin/abase.html" %}{% block title %}Projet de PV{% endblock %}
+{% block content %}<p class="noprint toolbar"><a class="btn small sec" href="/admin/assemblees/{{ a.id }}">← Réunion</a> <span class="small">Projet à relire, imprimer et faire signer. Il ne remplace pas le PV signé.</span></p>
+<div class="paper"><p><strong>ADESEP INTERNATIONAL</strong> — Association loi 1901 — 6 Cours de Bohème, 35200 Rennes</p>
+<h1>Projet de procès-verbal — {{ a.titre }}</h1>
+<p>{{ {'AGO':'Assemblée générale ordinaire','AGE':'Assemblée générale extraordinaire','CA':"Conseil d'administration"}[a.type] }} réunie le {{ a.date_reunion.strftime('%d/%m/%Y à %H h %M') }}{% if a.lieu %}, {{ a.lieu }}{% endif %}{% if a.convoquee_le %}, sur convocation adressée le {{ a.convoquee_le.strftime('%d/%m/%Y') }}{% endif %}.</p>
+{% if a.type != 'CA' %}<p>Membres présents : {{ present|length }}{% if present %} ({% for p in present %}{{ names.get(p.membre_id) }}{{ ", " if not loop.last }}{% endfor %}){% endif %}. Membres représentés : {{ represented|length }}{% if represented %} ({% for p in represented %}{{ names.get(p.membre_id) }} par {{ names.get(p.mandataire_id) }}{{ ", " if not loop.last }}{% endfor %}){% endif %}.</p>{% endif %}
+<h2>Ordre du jour</h2><pre class="mono">{{ a.ordre_du_jour }}</pre>
+<h2>Délibérations</h2>{% for r in res %}<p><strong>Résolution n° {{ r.ordre }}</strong> — {{ r.texte }}<br>Majorité requise : {{ 'deux tiers des membres présents ou représentés' if r.majorite=='deux_tiers' else 'majorité des membres présents ou représentés' }}. Pour : {{ r.pour }} — Contre : {{ r.contre }} — Abstentions : {{ r.abstention }}. <strong>Résolution {{ r.resultat }}.</strong></p>{% else %}<p>Aucune délibération enregistrée.</p>{% endfor %}
+{% if a.pv_notes %}<h2>Notes</h2><p>{{ a.pv_notes }}</p>{% endif %}
+<div class="sign"><div>Le Président<br><br><br>____________________</div><div>La Secrétaire générale<br><br><br>____________________</div></div></div>{% endblock %}

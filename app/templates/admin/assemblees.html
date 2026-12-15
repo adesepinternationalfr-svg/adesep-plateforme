@@ -1,0 +1,11 @@
+{% extends "admin/abase.html" %}{% block title %}Assemblées{% endblock %}
+{% block content %}<h1>Assemblées générales et conseils d'administration</h1>
+<p class="notice">Règles appliquées (statuts du 11/07/2026) : AG ordinaire au moins une fois par an, convocation 15 jours avant avec l'ordre du jour, décisions à la majorité des présents ou représentés, 2 procurations au maximum (art. 16) ; modification des statuts et dissolution aux deux tiers (art. 17 et 18) ; seuls les membres à jour de cotisation votent, pas les membres d'honneur (art. 6 et 16). CA : au moins 4 réunions par an (art. 10).</p>
+<table class="tbl"><tr><th>Date</th><th>Type</th><th>Titre</th><th>Statut</th></tr>{% for a in rows %}<tr><td>{{ a.date_reunion.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ a.type }}</td><td><a href="/admin/assemblees/{{ a.id }}">{{ a.titre }}</a></td><td>{{ a.statut }}</td></tr>{% else %}<tr><td colspan="4">Aucune réunion.</td></tr>{% endfor %}</table>
+{% if can(user,'assemblees','edit') %}<h2>Préparer une réunion</h2><form method="post" class="form narrow"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="field"><label for="ty">Type</label><select id="ty" name="type"><option value="AGO">Assemblée générale ordinaire</option><option value="AGE">Assemblée générale extraordinaire</option><option value="CA">Conseil d'administration</option></select></div>
+<div class="field"><label for="ti">Titre</label><input id="ti" name="titre" required></div>
+<div class="field"><label for="dt">Date et heure</label><input id="dt" name="date_reunion" type="datetime-local" required></div>
+<div class="field"><label for="li">Lieu</label><input id="li" name="lieu"></div>
+<div class="field"><label for="od">Ordre du jour</label><textarea id="od" name="ordre_du_jour" rows="5"></textarea></div>
+<button class="btn">Créer</button></form>{% endif %}{% endblock %}

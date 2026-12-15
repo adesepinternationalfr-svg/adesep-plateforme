@@ -70,22 +70,23 @@ PERMS: dict[str, dict[str, set]] = {
     "super_admin": {"*": ALL, "users": ALL, "settings": ALL, "submissions": ALL, "confidential": ALL, "pages": ALL, "audit": RE, "backup": ALL},
     "president": {"*": ALL, "users": RW, "submissions": ALL, "confidential": RW, "pages": RW, "audit": RE, "backup": RE},
     "directeur": {"*": RW, "submissions": RW, "confidential": RW, "pages": RW, "audit": R},
-    "secretaire": {"cotisations": RW, "membres": ALL, "benevoles": RW, "documents": ALL, "communications": RW, "evenements": RW, "taches": RW,
+    "secretaire": {"assemblees": ALL, "cotisations": RW, "membres": ALL, "benevoles": RW, "documents": ALL, "communications": RW, "evenements": RW, "taches": RW,
                    "partenaires": R, "projets": R, "submissions": RW, "pages": RW},
     "tresorier": {"cotisations": ALL, "finances": ALL, "donateurs": RW, "subventions": RW, "campagnes": RW, "projets": R, "stocks": RE,
                   "membres": R, "indicateurs": RE, "documents": R},
     "coordinateur": {"antennes": RW, "projets": RW, "taches": RW, "partenaires": RW, "financeurs": RW, "subventions": RW,
-                     "expeditions": RW, "stocks": RW, "indicateurs": RW, "beneficiaires": RW, "benevoles": RW,
+                     "expeditions": RW, "stocks": RW, "indicateurs": RW, "beneficiaires": RW, "dossiers": RW, "benevoles": RW,
                      "evenements": RW, "submissions": R},
-    "resp_antenne": {"projets": RW, "taches": RW, "benevoles": RW, "beneficiaires": RW, "indicateurs": RW, "antennes": R},
+    "resp_antenne": {"dossiers": RW, "projets": RW, "taches": RW, "benevoles": RW, "beneficiaires": RW, "indicateurs": RW, "antennes": R},
     "resp_projet": {"projets": RW, "taches": RW, "indicateurs": RW, "subventions": R, "stocks": R, "expeditions": R},
-    "gestionnaire": {"submissions": RW, "beneficiaires": RW, "taches": RW, "membres": R, "benevoles": R},
-    "benevole": {"taches": R, "evenements": R},
+    "gestionnaire": {"dossiers": RW, "submissions": RW, "beneficiaires": RW, "taches": RW, "membres": R, "benevoles": R},
+    "benevole": {"taches": R, "evenements": R, "assemblees": set()},
     "partenaire": {"projets": R, "indicateurs": R},
     "auditeur": {"*": RE, "audit": RE},
 }
 # Modules exclus du joker "*" : ils doivent être accordés nommément
-EXPLICIT_ONLY = {"users", "settings", "confidential", "audit", "backup", "beneficiaires", "donateurs", "finances"}
+SENSITIVE_MODULES = {"beneficiaires", "donateurs", "finances", "dossiers", "risques", "incidents", "conflits"}
+EXPLICIT_ONLY = {"users", "settings", "confidential", "audit", "backup"} | SENSITIVE_MODULES
 FIN_VALIDATORS = {"super_admin", "president", "tresorier", "directeur"}
 ADMIN_ROLES_REQUIRING_2FA = {"super_admin", "president", "directeur", "secretaire", "tresorier", "coordinateur", "auditeur"}
 
@@ -99,7 +100,7 @@ def can(user: User | None, module: str, action: str = "view") -> bool:
     if module not in EXPLICIT_ONLY and "*" in perms:
         return action in perms["*"]
     # Les rôles larges gardent l'accès aux données sensibles qui leur reviennent
-    if module in {"beneficiaires", "donateurs", "finances"} and user.role in {"super_admin", "president", "directeur", "auditeur"}:
+    if module in SENSITIVE_MODULES and user.role in {"super_admin", "president", "directeur", "auditeur"}:
         return action in (ALL if user.role in {"super_admin", "president"} else (RW if user.role == "directeur" else RE))
     return False
 

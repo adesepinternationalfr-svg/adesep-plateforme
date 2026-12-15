@@ -94,3 +94,4 @@ html,body{overflow-x:clip}
 .verif{max-width:520px;margin:3rem auto;text-align:center}.verif .ok{color:var(--ok)}.verif .ko{color:var(--err)}
 @media print{.adm aside,.noprint,.flash{display:none!important}.adm{display:block}.adm main{padding:0}.paper{border:0}}
 .adm aside .small{color:#cfe0e8}
+.adm aside .btn.sec{color:#073447;background:#fff}

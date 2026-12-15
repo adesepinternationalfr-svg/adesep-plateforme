@@ -156,6 +156,45 @@ ENTITIES: list[Entity] = [
     Entity("evenements", "Événements", [
         F("titre", "Titre", required=True, in_list=True), F("date_evenement", "Date", "date", in_list=True), F("lieu", "Lieu", in_list=True),
         F("places", "Places", "int"), F("public", "Afficher sur le site", "bool", in_list=True), F("description", "Description", "text")]),
+    Entity("dossiers", "Dossiers humanitaires", [
+        F("numero", "N° de dossier", auto=True, in_list=True),
+        F("beneficiaire_code", "Code bénéficiaire (jamais de nom complet)", required=True, in_list=True),
+        F("public", "Public", "choice", ["enfant", "adulte", "personne handicapée", "réfugié(e)", "famille"], required=True, in_list=True),
+        F("programme", "Programme", "choice", ["Mère, Enfant et Handicap", "AMIRA HOPE", "MAILA", "aide alimentaire", "autre"], in_list=True),
+        F("gestionnaire", "Gestionnaire du dossier (e-mail)", "email", required=True, in_list=True),
+        F("pays", PAYS, in_list=True), F("antenne_id", "Antenne (n°)", "int"),
+        F("etape", "Étape", "choice", ["1 réception", "2 évaluation des besoins", "3 recherche de solutions", "4 décision", "5 mise en œuvre", "6 suivi", "7 clôturé", "8 archivé"], required=True, in_list=True),
+        F("priorite", "Priorité", "choice", ["basse", "normale", "haute", "urgente"], in_list=True),
+        F("criteres_vulnerabilite", "Critères de vulnérabilité (sans donnée médicale)", "text"),
+        F("besoins", "Évaluation des besoins (sans donnée médicale)", "text"),
+        F("autorisation_parentale", "Autorisation parentale écrite recueillie (mineur)", "bool"),
+        F("autorisation_ref", "Référence de l'autorisation (lieu de classement)"),
+        F("solutions", "Solutions recherchées / partenaires sollicités", "text"),
+        F("budget_individuel", "Budget individuel (€)", "money"), F("financement", "Financements recherchés ou obtenus", "text"),
+        F("decision", "Décision (qui, quand, quoi)", "text"),
+        F("resultats", "Évaluation des résultats", "text"), F("date_cloture", "Date de clôture", "date")],
+        sensitive=True, scoped_by_antenna=True,
+        note="Aucune donnée médicale : diagnostics, traitements et documents médicaux sont interdits tant que l'hébergement certifié HDS n'est pas en place. Un dossier ne peut être clôturé sans évaluation des résultats."),
+    Entity("risques", "Registre des risques", [
+        F("titre", "Risque", required=True, in_list=True),
+        F("categorie", "Catégorie", "choice", ["protection de l'enfance", "abus et exploitation", "fraude", "corruption", "conflit d'intérêts", "sécurité des équipes", "données personnelles", "financier", "réputation"], required=True, in_list=True),
+        F("probabilite", "Probabilité (1 à 5)", "int", required=True, in_list=True), F("gravite", "Gravité (1 à 5)", "int", required=True, in_list=True),
+        F("criticite", "Criticité (probabilité × gravité)", "int", auto=True, in_list=True),
+        F("mesures", "Mesures de prévention", "text"), F("responsable", "Responsable"),
+        F("revue", "Prochaine revue", "date", in_list=True), F("statut", "Statut", "choice", ["ouvert", "maîtrisé", "clos"], in_list=True)], sensitive=True),
+    Entity("incidents", "Incidents et plaintes", [
+        F("date_incident", "Date", "date", required=True, in_list=True),
+        F("type", "Type", "choice", ["protection de l'enfance", "abus ou exploitation", "fraude", "corruption", "sécurité", "violation de données", "plainte d'un bénéficiaire", "autre"], required=True, in_list=True),
+        F("signalement_ref", "Référence du signalement (ADS-SIG-…)", in_list=True),
+        F("description", "Description factuelle", "text", required=True),
+        F("mesures_immediates", "Mesures immédiates", "text"), F("enquete", "Traitement indépendant : qui instruit", "text"),
+        F("autorites", "Autorités informées (le cas échéant)", "text"), F("decision", "Décision et suites", "text"),
+        F("statut", "Statut", "choice", ["reçu", "en instruction", "clos"], in_list=True)], sensitive=True,
+        note="Traitement confidentiel. La personne mise en cause ne peut ni instruire ni consulter le dossier."),
+    Entity("conflits", "Déclarations de conflits d'intérêts", [
+        F("personne", "Personne déclarante", required=True, in_list=True), F("fonction", "Fonction", in_list=True),
+        F("date_declaration", "Date", "date", required=True, in_list=True), F("nature", "Nature de l'intérêt", "text", required=True),
+        F("mesure", "Mesure décidée (déport, information du CA…)", "text"), F("valide_par", "Examiné par", in_list=True)], sensitive=True)
 ]
 
 ENTITY_BY_KEY = {e.key: e for e in ENTITIES}

@@ -135,3 +135,52 @@ class Cotisation(Base):
     reference: Mapped[str] = mapped_column(String(120), default="")
     created_by: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class Assemblee(Base):
+    """Assemblée générale ordinaire / extraordinaire ou conseil d'administration."""
+    __tablename__ = "assemblees"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(String(10))  # AGO | AGE | CA
+    titre: Mapped[str] = mapped_column(String(200))
+    date_reunion: Mapped[datetime] = mapped_column(DateTime)
+    lieu: Mapped[str] = mapped_column(String(200), default="")
+    ordre_du_jour: Mapped[str] = mapped_column(Text, default="")
+    statut: Mapped[str] = mapped_column(String(30), default="préparation")  # préparation | convoquée | tenue | PV signé
+    convoquee_le: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    pv_notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+
+
+class Presence(Base):
+    __tablename__ = "presences"
+    __table_args__ = (UniqueConstraint("assemblee_id", "membre_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assemblee_id: Mapped[int] = mapped_column(Integer, index=True)
+    membre_id: Mapped[int] = mapped_column(Integer)
+    mode: Mapped[str] = mapped_column(String(20))  # présent | représenté | absent
+    mandataire_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Resolution(Base):
+    __tablename__ = "resolutions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assemblee_id: Mapped[int] = mapped_column(Integer, index=True)
+    ordre: Mapped[int] = mapped_column(Integer, default=1)
+    texte: Mapped[str] = mapped_column(Text)
+    majorite: Mapped[str] = mapped_column(String(20), default="simple")  # simple | deux_tiers
+    pour: Mapped[int] = mapped_column(Integer, default=0)
+    contre: Mapped[int] = mapped_column(Integer, default=0)
+    abstention: Mapped[int] = mapped_column(Integer, default=0)
+    resultat: Mapped[str] = mapped_column(String(30), default="")
+
+
+class DossierEvent(Base):
+    """Historique d'un dossier humanitaire : démarches, correspondances, décisions, changements d'étape."""
+    __tablename__ = "dossier_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dossier_id: Mapped[int] = mapped_column(Integer, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    user_email: Mapped[str] = mapped_column(String(255), default="")
+    type: Mapped[str] = mapped_column(String(30))
+    texte: Mapped[str] = mapped_column(Text, default="")

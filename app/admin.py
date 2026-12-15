@@ -19,7 +19,8 @@ from . import backup, config, i18n, mailer
 from .db import get_db
 from .entities import ENTITIES, ENTITY_BY_KEY, MODELS
 from .forms_def import FORM_BY_KEY, FORMS
-from .models import ApiToken, AuditLog, Cotisation, Outbox, Page, Sequence, Submission, Translation, User, now
+from .models import (ApiToken, Assemblee, AuditLog, Cotisation, DossierEvent, Outbox, Page, Presence, Resolution, Sequence,
+                     Submission, Translation, User, now)
 from .security import (ADMIN_ROLES_REQUIRING_2FA, FIN_VALIDATORS, ROLES, audit, can, check_csrf, client_key, hash_password, hash_token,
                        is_locked, new_totp_secret, password_problem, rate_limited, require, totp_uri, verify_password,
                        verify_totp)
@@ -406,7 +407,10 @@ def entity_edit(request: Request, key: str, oid: int, user: User = Depends(curre
     obj = db.scalar(scoped(select(M).where(M.id == oid), M, e, user))
     if not obj:
         raise HTTPException(404)
-    return arender(request, "entity_form.html", user, {"e": e, "obj": obj, "errors": {}})
+    extra = {"events": dossier_events(db, oid), "event_types": DOSSIER_EVENT_TYPES} if key == "dossiers" else {}
+    if e.sensitive:
+        audit(db, user.email, "consultation", f"{key}#{oid}", request=request)
+    return arender(request, "entity_form.html", user, {"e": e, "obj": obj, "errors": {}, **extra})
 
 
 @router.post("/m/{key}/nouveau")
@@ -446,6 +450,8 @@ async def entity_save(request: Request, key: str, oid: int | None, user: User, d
             errors[f.name] = "Valeur invalide."
     if user.role == "resp_antenne" and e.scoped_by_antenna:
         vals["antenne_id"] = user.antenna_id
+    errors.update(business_errors(key, vals))
+    old_step = getattr(obj, "etape", None) if obj is not None else None
     if errors:
         return arender(request, "entity_form.html", user, {"e": e, "obj": obj, "errors": errors, "values": fd}, 422)
     if obj is None:
@@ -457,7 +463,7 @@ async def entity_save(request: Request, key: str, oid: int | None, user: User, d
             setattr(obj, k, v)
         action = "modification"
     db.flush()
-    after_save(db, key, obj, user)
+    after_save(db, key, obj, user, old_step)
     db.commit()
     audit(db, user.email, action, f"{key}#{obj.id}", request=request)
     if key == "taches" and obj.assigne_a and fd.get("notify"):
@@ -746,7 +752,31 @@ def next_seq(db: Session, name: str) -> int:
     return seq.value
 
 
-def after_save(db: Session, key: str, obj, user: User):
+def business_errors(key: str, vals: dict) -> dict:
+    err = {}
+    if key == "dossiers" and (vals.get("etape") or "").startswith(("7", "8")) and not (vals.get("resultats") or "").strip():
+        err["resultats"] = "Un dossier ne peut être clôturé ou archivé sans évaluation des résultats."
+    if key == "dossiers" and vals.get("public") == "enfant" and (vals.get("etape") or "") >= "5" and not vals.get("autorisation_parentale"):
+        err["autorisation_parentale"] = "Pour un enfant, l'autorisation parentale est obligatoire avant la mise en œuvre."
+    if key == "risques":
+        for k in ("probabilite", "gravite"):
+            if vals.get(k) is not None and not 1 <= vals[k] <= 5:
+                err[k] = "Valeur de 1 à 5."
+    return err
+
+
+def after_save(db: Session, key: str, obj, user: User, old_step=None):
+    if key == "dossiers":
+        if not obj.numero:
+            year = date.today().year
+            obj.numero = f"ADS-D-{year}-{next_seq(db, f'dossier-{year}'):04d}"
+            db.add(DossierEvent(dossier_id=obj.id, user_email=user.email, type="ouverture", texte=f"Dossier ouvert à l'étape « {obj.etape} »."))
+        elif old_step != obj.etape:
+            db.add(DossierEvent(dossier_id=obj.id, user_email=user.email, type="changement d'étape", texte=f"{old_step} → {obj.etape}"))
+        if (obj.etape or "").startswith("7") and not obj.date_cloture:
+            obj.date_cloture = date.today()
+    if key == "risques" and obj.probabilite and obj.gravite:
+        obj.criticite = obj.probabilite * obj.gravite
     if key == "membres" and obj.statut == "validé" and not obj.numero_adherent:
         year = date.today().year
         obj.numero_adherent = f"ADS-M-{year}-{next_seq(db, f'membre-{year}'):04d}"
@@ -853,3 +883,207 @@ def member_attestation(request: Request, oid: int, user: User = Depends(current_
         raise HTTPException(400, "Attestation disponible après validation de l'adhésion.")
     audit(db, user.email, "attestation_adhesion", f"membres#{oid}", request=request)
     return arender(request, "member_attestation.html", user, {"m": m, "today": date.today(), "qr": _qr_svg(f"{config.SITE_URL}/verif/{m.carte_token}")})
+
+
+# ------------------------------------------------------------------ dossiers humanitaires : historique
+
+DOSSIER_EVENT_TYPES = ["démarche", "correspondance", "appel", "rendez-vous", "recherche de solution", "partenaire sollicité", "décision", "note"]
+
+
+@router.post("/dossiers/{oid}/evenement")
+async def dossier_event(request: Request, oid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "dossiers", "edit")
+    fd = await form_data(request)
+    D = MODELS["dossiers"]
+    d = db.scalar(scoped(select(D).where(D.id == oid), D, ENTITY_BY_KEY["dossiers"], user))
+    if not d:
+        raise HTTPException(404)
+    typ = fd.get("type") if fd.get("type") in DOSSIER_EVENT_TYPES else "note"
+    txt = (fd.get("texte") or "").strip()[:4000]
+    if txt:
+        db.add(DossierEvent(dossier_id=oid, user_email=user.email, type=typ, texte=txt))
+        db.commit()
+        audit(db, user.email, "dossier_historique", d.numero, typ, request)
+    return redirect(f"/admin/m/dossiers/{oid}")
+
+
+def dossier_events(db: Session, oid: int):
+    return db.scalars(select(DossierEvent).where(DossierEvent.dossier_id == oid).order_by(DossierEvent.at.desc())).all()
+
+
+# ------------------------------------------------------------------ assemblées générales et conseils
+
+def eligible_voters(db: Session, a: Assemblee):
+    """Statuts art. 16 : membres à jour de cotisation ; art. 6 d) : les membres d'honneur ne votent pas."""
+    M = MODELS["membres"]
+    day = a.date_reunion.date()
+    return db.scalars(select(M).where(M.statut == "validé", M.valide_jusqu.is_not(None), M.valide_jusqu >= day,
+                                      or_(M.type_adhesion.is_(None), M.type_adhesion != "membre d'honneur")).order_by(M.nom)).all()
+
+
+def compute_result(r: Resolution, voters: int) -> str:
+    """Art. 16 : majorité des présents ou représentés ; art. 17 et 18 : deux tiers (statuts, dissolution)."""
+    if voters <= 0 or r.pour + r.contre + r.abstention == 0:
+        return ""
+    if r.majorite == "deux_tiers":
+        return "adoptée" if r.pour * 3 >= voters * 2 else "rejetée"
+    return "adoptée" if r.pour * 2 > voters else "rejetée"
+
+
+def assembly_or_404(db, aid):
+    a = db.get(Assemblee, aid)
+    if not a:
+        raise HTTPException(404)
+    return a
+
+
+@router.get("/assemblees")
+def assemblies(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees")
+    return arender(request, "assemblees.html", user, {"rows": db.scalars(select(Assemblee).order_by(Assemblee.date_reunion.desc())).all()})
+
+
+@router.post("/assemblees")
+async def assembly_create(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees", "edit")
+    fd = await form_data(request)
+    try:
+        when = datetime.fromisoformat(fd.get("date_reunion"))
+    except (TypeError, ValueError):
+        request.session["flash"] = "Date invalide."
+        return redirect("/admin/assemblees")
+    typ = fd.get("type") if fd.get("type") in ("AGO", "AGE", "CA") else "AGO"
+    a = Assemblee(type=typ, titre=(fd.get("titre") or typ)[:200], date_reunion=when, lieu=(fd.get("lieu") or "")[:200],
+                  ordre_du_jour=(fd.get("ordre_du_jour") or "")[:5000], created_by=user.email)
+    db.add(a)
+    db.commit()
+    audit(db, user.email, "assemblee_creee", f"{typ} #{a.id}", request=request)
+    return redirect(f"/admin/assemblees/{a.id}")
+
+
+@router.get("/assemblees/{aid}")
+def assembly(request: Request, aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees")
+    a = assembly_or_404(db, aid)
+    voters = eligible_voters(db, a) if a.type != "CA" else []
+    pres = {p.membre_id: p for p in db.scalars(select(Presence).where(Presence.assemblee_id == aid))}
+    present = sum(1 for p in pres.values() if p.mode == "présent")
+    represented = sum(1 for p in pres.values() if p.mode == "représenté")
+    res = db.scalars(select(Resolution).where(Resolution.assemblee_id == aid).order_by(Resolution.ordre)).all()
+    delay = (a.date_reunion - (a.convoquee_le or now())).days
+    return arender(request, "assemblee.html", user, {"a": a, "voters": voters, "pres": pres, "present": present, "represented": represented,
+                                                      "res": res, "delay": delay})
+
+
+@router.post("/assemblees/{aid}/convoquer")
+async def assembly_convene(request: Request, aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees", "edit")
+    await form_data(request)
+    a = assembly_or_404(db, aid)
+    voters = eligible_voters(db, a) if a.type != "CA" else []
+    n = 0
+    for m in voters:
+        if m.email:
+            mailer.queue(db, m.email, f"Convocation — {a.titre} — {a.date_reunion:%d/%m/%Y}",
+                         f"Madame, Monsieur,\n\nVous êtes convoqué(e) à : {a.titre}\nDate : {a.date_reunion:%d/%m/%Y à %H h %M}\nLieu : {a.lieu}\n\n"
+                         f"Ordre du jour :\n{a.ordre_du_jour}\n\nSi vous ne pouvez pas être présent(e), vous pouvez donner procuration à un autre membre "
+                         f"(deux procurations au maximum par personne, statuts art. 16).\n\nLe Président, ADESEP INTERNATIONAL")
+            n += 1
+    a.statut, a.convoquee_le = "convoquée", now()
+    db.commit()
+    mailer.flush(db)
+    days = (a.date_reunion - a.convoquee_le).days
+    audit(db, user.email, "convocation", f"{a.type} #{aid}", f"{n} convocation(s), délai {days} j", request)
+    warn = " Attention : moins de 15 jours avant la réunion (statuts, art. 16)." if days < 15 and a.type != "CA" else ""
+    request.session["flash"] = f"{n} convocation(s) préparée(s) dans la boîte d'envoi.{warn}"
+    return redirect(f"/admin/assemblees/{aid}")
+
+
+@router.post("/assemblees/{aid}/presences")
+async def assembly_presence(request: Request, aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees", "edit")
+    fd = await form_data(request)
+    a = assembly_or_404(db, aid)
+    voters = {m.id for m in eligible_voters(db, a)}
+    entries = {}
+    for mid in voters:
+        mode = fd.get(f"mode_{mid}") or "absent"
+        mand = fd.get(f"mand_{mid}")
+        entries[mid] = (mode if mode in ("présent", "représenté", "absent") else "absent", int(mand) if mand and mand.isdigit() else None)
+    errors = []
+    counts = {}
+    for mid, (mode, mand) in entries.items():
+        if mode == "représenté":
+            if mand not in voters or entries.get(mand, ("absent",))[0] != "présent":
+                errors.append(f"Membre n° {mid} : le mandataire doit être un membre présent ayant le droit de vote.")
+            counts[mand] = counts.get(mand, 0) + 1
+    errors += [f"Le membre n° {k} détient {v} procurations (2 au maximum, statuts art. 16)." for k, v in counts.items() if k and v > 2]
+    if errors:
+        request.session["flash"] = " ".join(errors)
+        return redirect(f"/admin/assemblees/{aid}")
+    db.execute(delete(Presence).where(Presence.assemblee_id == aid))
+    for mid, (mode, mand) in entries.items():
+        db.add(Presence(assemblee_id=aid, membre_id=mid, mode=mode, mandataire_id=mand if mode == "représenté" else None))
+    db.commit()
+    audit(db, user.email, "feuille_presence", f"{a.type} #{aid}", request=request)
+    return redirect(f"/admin/assemblees/{aid}")
+
+
+@router.post("/assemblees/{aid}/resolutions")
+async def assembly_resolution(request: Request, aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees", "edit")
+    fd = await form_data(request)
+    a = assembly_or_404(db, aid)
+    pres = db.scalars(select(Presence).where(Presence.assemblee_id == aid, Presence.mode.in_(["présent", "représenté"]))).all()
+    voters = len(pres) if a.type != "CA" else int(fd.get("votants") or 0)
+    try:
+        pour, contre, abst = (int(fd.get(k) or 0) for k in ("pour", "contre", "abstention"))
+    except ValueError:
+        pour = contre = abst = -1
+    if min(pour, contre, abst) < 0 or pour + contre + abst > voters:
+        request.session["flash"] = f"Votes incohérents : le total ne peut dépasser {voters} votant(s) présents ou représentés."
+        return redirect(f"/admin/assemblees/{aid}")
+    maj = "deux_tiers" if fd.get("majorite") == "deux_tiers" else "simple"
+    n = db.scalar(select(func.count()).select_from(Resolution).where(Resolution.assemblee_id == aid)) + 1
+    r = Resolution(assemblee_id=aid, ordre=n, texte=(fd.get("texte") or "")[:3000], majorite=maj, pour=pour, contre=contre, abstention=abst)
+    r.resultat = compute_result(r, voters)
+    db.add(r)
+    if a.statut in ("préparation", "convoquée"):
+        a.statut = "tenue"
+    db.commit()
+    audit(db, user.email, "resolution", f"{a.type} #{aid}", f"{r.resultat} ({pour}/{contre}/{abst} sur {voters})", request)
+    return redirect(f"/admin/assemblees/{aid}")
+
+
+@router.post("/assemblees/{aid}/notes")
+async def assembly_notes(request: Request, aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees", "edit")
+    fd = await form_data(request)
+    a = assembly_or_404(db, aid)
+    a.pv_notes = (fd.get("pv_notes") or "")[:20000]
+    if fd.get("statut") in ("préparation", "convoquée", "tenue", "PV signé"):
+        a.statut = fd.get("statut")
+    db.commit()
+    return redirect(f"/admin/assemblees/{aid}")
+
+
+@router.get("/assemblees/{aid}/pv")
+def assembly_minutes(request: Request, aid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "assemblees")
+    a = assembly_or_404(db, aid)
+    pres = db.scalars(select(Presence).where(Presence.assemblee_id == aid)).all()
+    M = MODELS["membres"]
+    names = {m.id: f"{m.prenom} {m.nom}" for m in db.scalars(select(M).where(M.id.in_([p.membre_id for p in pres] or [0])))}
+    res = db.scalars(select(Resolution).where(Resolution.assemblee_id == aid).order_by(Resolution.ordre)).all()
+    return arender(request, "assemblee_pv.html", user, {"a": a, "pres": pres, "names": names, "res": res,
+                                                         "present": [p for p in pres if p.mode == "présent"],
+                                                         "represented": [p for p in pres if p.mode == "représenté"]})
+
+
+@router.get("/registre-membres")
+def members_register(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    require(user, "membres")
+    M = MODELS["membres"]
+    rows = db.scalars(select(M).where(M.numero_adherent.is_not(None)).order_by(M.numero_adherent)).all()
+    audit(db, user.email, "registre_membres", request=request)
+    return arender(request, "registre.html", user, {"rows": rows, "today": date.today()})

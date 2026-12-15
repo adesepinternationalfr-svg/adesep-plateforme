@@ -2,7 +2,7 @@
 
 Exécution : 15 décembre 2026, Python 3.13, base SQLite temporaire, données exclusivement fictives. Commande : `pytest -q`.
 
-**Résultat : 28 tests, 28 réussis, 0 échec** (mise à jour du 16/12/2026).
+**Résultat : 31 tests, 31 réussis, 0 échec** (mise à jour du 16/12/2026).
 
 - ✅ test_all_pages_all_languages
 - ✅ test_statuts_complete_and_identity_honest
@@ -33,6 +33,9 @@ Exécution : 15 décembre 2026, Python 3.13, base SQLite temporaire, données ex
 - ✅ test_multicurrency_and_double_validation
 - ✅ test_pwa_and_offline_rules
 - ✅ test_impact_page_aggregated_and_honest
+- ✅ test_general_assembly_rules
+- ✅ test_humanitarian_case_workflow
+- ✅ test_ethics_registers
 
 ## Correspondance avec la section 20 du cahier des charges
 
