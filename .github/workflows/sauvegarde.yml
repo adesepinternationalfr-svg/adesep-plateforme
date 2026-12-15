@@ -12,7 +12,6 @@ jobs:
     steps:
       - run: curl -fsS "${{ secrets.SITE_URL }}/health" || true
   backup:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 3 * * *' && format('{0}', github.run_number) != ''
     runs-on: ubuntu-latest
     steps:
       - name: Seulement le dimanche (sauf déclenchement manuel)
