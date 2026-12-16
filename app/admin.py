@@ -772,6 +772,13 @@ def business_errors(key: str, vals: dict) -> dict:
         err["resultats"] = "Un dossier ne peut être clôturé ou archivé sans évaluation des résultats."
     if key == "dossiers" and vals.get("public") == "enfant" and (vals.get("etape") or "") >= "5" and not vals.get("autorisation_parentale"):
         err["autorisation_parentale"] = "Pour un enfant, l'autorisation parentale est obligatoire avant la mise en œuvre."
+    if key == "expeditions" and vals.get("statut") in ("en transit", "dédouanement", "livré", "distribué"):
+        if not vals.get("documents_douane"):
+            err["documents_douane"] = "Un envoi ne peut partir sans documents douaniers prêts."
+        elif not (vals.get("liste_colisage") or "").strip() or not (vals.get("facture_proforma") or "").strip():
+            err["liste_colisage"] = "Référencez la liste de colisage et la facture pro forma (ou l'attestation de don) avant le départ."
+    if key == "expeditions" and vals.get("statut") == "distribué" and not (vals.get("justificatif_reception") or "").strip():
+        err["justificatif_reception"] = "Une distribution doit être justifiée par une preuve de réception."
     if key == "risques":
         for k in ("probabilite", "gravite"):
             if vals.get(k) is not None and not 1 <= vals[k] <= 5:

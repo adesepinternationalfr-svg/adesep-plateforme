@@ -698,3 +698,33 @@ def test_page_content_translated_with_notice(client):
     # interface des nouveautés traduite
     assert "Our work in France" in client.get("/en/").text
     assert "Member or volunteer space" in client.get("/en/espace/connexion").text
+
+
+def test_customs_rules_and_column_migration():
+    from sqlalchemy import create_engine, inspect as _insp, text as _text
+    c = login("coord-dou@example.org", "coordinateur")
+    base = {"reference": "EXP-TEST-1", "destination": "Borama", "statut": "en transit"}
+    assert admin_post(c, "/admin/m/expeditions/nouveau", base).status_code == 422
+    assert admin_post(c, "/admin/m/expeditions/nouveau", {**base, "documents_douane": "on"}).status_code == 422
+    ok = {**base, "documents_douane": "on", "liste_colisage": "DRIVE/colisage-1", "facture_proforma": "DRIVE/proforma-1",
+          "mode_transport": "maritime (conteneur)", "nb_colis": "12", "poids_kg": "850", "valeur_declaree_eur": "1200",
+          "caractere_humanitaire": "on"}
+    assert admin_post(c, "/admin/m/expeditions/nouveau", ok).status_code == 303
+    assert admin_post(c, "/admin/m/expeditions/nouveau", {**ok, "reference": "EXP-TEST-2", "statut": "distribué"}).status_code == 422
+    # migration : une ancienne table sans les nouvelles colonnes les reçoit au démarrage
+    import app.seed as seed
+    path = tempfile.mktemp(suffix=".db")
+    eng = create_engine(f"sqlite:///{path}")
+    with eng.begin() as conn:
+        conn.execute(_text("CREATE TABLE e_expeditions (id INTEGER PRIMARY KEY, reference VARCHAR(255))"))
+        conn.execute(_text("INSERT INTO e_expeditions (id, reference) VALUES (1, 'ANCIEN')"))
+    old = seed.engine
+    seed.engine = eng
+    try:
+        seed.add_missing_columns()
+    finally:
+        seed.engine = old
+    cols = {x["name"] for x in _insp(eng).get_columns("e_expeditions")}
+    assert {"poids_kg", "declaration_export", "valeur_declaree_eur"} <= cols
+    with eng.connect() as conn:
+        assert conn.execute(_text("SELECT reference FROM e_expeditions")).scalar() == "ANCIEN"

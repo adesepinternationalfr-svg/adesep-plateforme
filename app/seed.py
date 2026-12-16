@@ -2,15 +2,31 @@
 import json
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 
 from . import content, entities  # noqa: F401  (enregistre les tables des modules)
 from .db import Base, SessionLocal, engine
 from .models import Page
 
 
+def add_missing_columns():
+    """Migration légère : ajoute les colonnes nouvelles d'une table existante (toujours facultatives).
+    Ne supprime ni ne modifie jamais une colonne existante."""
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have:
+                    ddl = col.type.compile(dialect=engine.dialect)
+                    conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {ddl}'))
+
+
 def init_db():
     Base.metadata.create_all(engine)
+    add_missing_columns()
     with SessionLocal() as db:
         existing = {p.slug for p in db.scalars(select(Page).where(Page.lang == "fr"))}
         for slug, (title, section, summary, body, status) in content.PAGES.items():
