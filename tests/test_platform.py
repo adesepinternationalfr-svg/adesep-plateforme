@@ -611,3 +611,12 @@ def test_obligations_calendar_and_hr_module():
     assert "se terminant dans les 30 jours" in d.get("/admin/").text
     from app.api import API_EXCLUDED
     assert "personnel" in API_EXCLUDED
+
+
+def test_interactive_map_on_antennas_page(client):
+    html = client.get("/fr/antennes").text
+    assert "/static/img/carte.svg" in html and "/static/img/carte-corne.svg" in html
+    assert 'data-pin=' in html and "Borama" in html
+    # aucune implantation présentée comme enregistrée sans justificatif
+    assert "non justifié à ce jour" in html and ">justifié<" not in html
+    assert client.get("/static/img/carte.svg").status_code == 200

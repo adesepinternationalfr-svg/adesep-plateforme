@@ -91,3 +91,5 @@
 | Logo AMIRA HOPE sur la page du programme (recadré sans la mention erronée « ADEPS ») | Fait | Capture mobile |
 | Calendrier des obligations (statutaires, légales, financeurs, antennes) avec alertes à 30 jours et retards | Fait | Test automatisé |
 | Ressources humaines (salariés, volontaires, services civiques, stagiaires) : module sensible, exclu de l'API, alerte de fin de contrat | Fait | Test automatisé |
+| Carte interactive des implantations (page Antennes) : vue d'ensemble + zoom Corne de l'Afrique, détail au toucher ou au clavier, statut lu en base | Fait | Test automatisé + captures ordinateur et mobile |
+| Sauvegarde hebdomadaire chiffrée via GitHub Actions, avec un accès base en lecture seule | Prête, à activer (3 secrets GitHub) | Accès lecture seule vérifié dans Supabase |

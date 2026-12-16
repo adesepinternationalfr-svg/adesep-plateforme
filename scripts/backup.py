@@ -11,9 +11,11 @@ from app.db import SessionLocal
 from app.seed import init_db
 
 if __name__ == "__main__":
-    init_db()
+    restoring = len(sys.argv) == 3 and sys.argv[1] == "--restore"
+    if restoring:
+        init_db()  # la sauvegarde seule n'écrit rien : elle peut tourner avec un accès en lecture seule
     with SessionLocal() as db:
-        if len(sys.argv) == 3 and sys.argv[1] == "--restore":
+        if restoring:
             backup.restore(db, json.loads(open(sys.argv[2], encoding="utf-8").read()))
             print("Restauration terminée.")
         else:

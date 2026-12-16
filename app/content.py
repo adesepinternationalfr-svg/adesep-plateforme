@@ -171,3 +171,15 @@ VISUELS_INT = [
     ("int_environnement", "Environnement et climat", "Reboisement et gestion des ressources"),
 ]
 PROGRAM_LOGOS = {"amira-hope": ("amira-hope.png", "Logo du programme AMIRA HOPE : l'espoir pour chaque enfant")}
+
+
+# Carte des implantations : positions calculées sur les fonds de carte (Natural Earth, domaine public).
+# « vue » : carte générale (1000 × 1028) ; « corne » : zoom Corne de l'Afrique (1000 × 695).
+CARTE_VILLES = {
+    "Rennes": ("vue", 151.8, 189.2),
+    "Borama": ("corne", 335.1, 329.3),
+    "Laascaanood": ("corne", 774.7, 485.0),
+    "Djibouti": ("corne", 331.1, 152.2),
+    "Jijiga": ("corne", 294.4, 391.9),
+    "Dire Dawa": ("corne", 196.4, 366.0),
+}

@@ -19,3 +19,21 @@
 })();
 // Application installable (PWA) : enregistrement du service worker
 if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); }); }
+
+// Carte des implantations : affiche le détail d'un point (souris, toucher ou clavier)
+(function () {
+  var info = document.getElementById("carte-info");
+  if (!info) return;
+  function show(g) {
+    var tpl = document.getElementById("pin-" + g.getAttribute("data-pin"));
+    if (!tpl) return;
+    info.innerHTML = "";
+    info.appendChild(tpl.content.cloneNode(true));
+    document.querySelectorAll(".pin.on").forEach(function (p) { p.classList.remove("on"); });
+    g.classList.add("on");
+  }
+  document.querySelectorAll(".pin").forEach(function (g) {
+    g.addEventListener("click", function () { show(g); });
+    g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(g); } });
+  });
+})();

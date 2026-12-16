@@ -181,7 +181,23 @@ def page(request: Request, lang: str, slug: str, db: Session = Depends(get_db)):
             stmt = stmt.where(M.canal == "site", M.statut == "publié")
         items = (cols, db.scalars(stmt.order_by(M.id.desc()).limit(100)).all())
     impact = impact_data(db) if slug == "impact" else None
-    return render(request, "page.html", page_ctx(db, lang, page=p, translated=translated, items=items, impact=impact))
+    carte = carte_data(db) if slug == "antennes" else None
+    return render(request, "page.html", page_ctx(db, lang, page=p, translated=translated, items=items, impact=impact, carte=carte))
+
+
+def carte_data(db: Session) -> dict:
+    """Implantations placées sur la carte. Le statut affiché vient de la base : aucune antenne n'est dite
+    enregistrée sans justificatif référencé."""
+    A = MODELS["antennes"]
+    pins = {"vue": [], "corne": []}
+    for a in db.scalars(select(A).order_by(A.id)):
+        pos = content.CARTE_VILLES.get((a.ville or "").strip())
+        if not pos:
+            continue
+        legal = bool(a.enregistrement_legal and (a.justificatif or "").strip())
+        pins[pos[0]].append({"id": a.id, "x": pos[1], "y": pos[2], "nom": a.nom, "pays": a.pays, "ville": a.ville,
+                             "statut": a.statut, "legal": legal, "description": a.description or ""})
+    return pins
 
 
 # ------------------------------------------------------------------ formulaires

@@ -1,0 +1,32 @@
+{% macro pins(list) %}{% for a in list %}
+<g class="pin{% if a.statut == 'opérationnelle' %} op{% endif %}" tabindex="0" role="button" data-pin="{{ a.id }}" aria-label="{{ a.nom }} — {{ t(a.statut) }}">
+  <circle cx="{{ a.x }}" cy="{{ a.y }}" r="30" class="hit"/><circle cx="{{ a.x }}" cy="{{ a.y }}" r="13" class="dot"/>
+  <text x="{{ a.x + 20 }}" y="{{ a.y + 9 }}" class="lbl">{{ a.ville }}</text>
+</g>{% endfor %}{% endmacro %}
+<section class="carte" aria-labelledby="carte-h">
+  <h2 id="carte-h">{{ t("Carte de nos implantations") }}</h2>
+  <p class="muted">{{ t("Touchez un point pour voir le détail. Le siège est à Rennes ; les autres implantations sont des projets tant qu'aucun justificatif d'enregistrement n'est publié.") }}</p>
+  <div class="carte-grid">
+    <figure class="carte-fig">
+      <div class="carte-box"><img src="/static/img/carte.svg" alt="{{ t('Carte de la France à la Corne de l\'Afrique') }}" width="1000" height="1028">
+        <svg viewBox="0 0 1000 1028" class="carte-pins" aria-hidden="false">
+          <rect x="778" y="815" width="110" height="80" class="zoom"/>
+          {{ pins(carte.vue) }}
+        </svg></div>
+      <figcaption>{{ t("Vue d'ensemble") }}</figcaption>
+    </figure>
+    <figure class="carte-fig">
+      <div class="carte-box"><img src="/static/img/carte-corne.svg" alt="{{ t('Carte de la Corne de l\'Afrique') }}" width="1000" height="695">
+        <svg viewBox="0 0 1000 695" class="carte-pins">{{ pins(carte.corne) }}</svg></div>
+      <figcaption>{{ t("Zoom : Corne de l'Afrique") }}</figcaption>
+    </figure>
+  </div>
+  <div class="carte-info" id="carte-info" aria-live="polite"><p class="muted">{{ t("Sélectionnez une implantation sur la carte.") }}</p></div>
+  {% for a in carte.vue + carte.corne %}
+  <template id="pin-{{ a.id }}"><h3>{{ a.nom }}</h3><p>{{ a.ville }}, {{ a.pays }}</p>
+    <p><strong>{{ t("Statut") }} :</strong> {{ t(a.statut) }}</p>
+    <p><strong>{{ t("Enregistrement légal") }} :</strong> {% if a.legal %}{{ t("justifié") }}{% else %}{{ t("non justifié à ce jour") }}{% endif %}</p>
+    {% if a.description %}<p>{{ a.description }}</p>{% endif %}</template>
+  {% endfor %}
+  <p class="small">{{ t("Fonds de carte : Natural Earth (domaine public). Les frontières représentées n'engagent pas l'association.") }}</p>
+</section>

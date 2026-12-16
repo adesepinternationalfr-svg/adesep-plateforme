@@ -9,6 +9,7 @@
   {% if page.status == "a_confirmer" %}<p class="notice warn">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
   {% if page.summary %}<p class="lead"{% if not translated %} lang="fr"{% endif %}>{{ page.summary }}</p>{% endif %}
   <div class="prose"{% if not translated %} lang="fr" dir="ltr"{% endif %}>{{ md(page.body) }}</div>
+  {% if carte %}{% include "partials/carte.html" %}{% endif %}
 
   {% if impact %}
   <div class="kpis">
