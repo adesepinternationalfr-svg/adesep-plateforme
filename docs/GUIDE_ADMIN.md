@@ -75,3 +75,6 @@ Menu « Ressources humaines », réservé à la présidence, à la direction et 
 
 ## Espaces personnels (adhérents et bénévoles)
 Menu « Espaces personnels ». Choisissez « Adhérent » ou « Bénévole », indiquez le n° de la fiche et cliquez « Inviter ». La fiche doit avoir une adresse e-mail ; pour un adhérent, l'adhésion doit être validée. Le lien d'activation est valable 7 jours et ne sert qu'une fois. Tant que l'envoi d'e-mails n'est pas configuré, transmettez vous-même le lien affiché, directement à la personne. Le bouton « Désactiver » coupe l'accès immédiatement. Dans son espace, la personne ne voit que sa propre situation et ne peut rien modifier : une correction se demande par le formulaire « droits sur les données ».
+
+## Pages traduites
+Chaque page existe en français, anglais, somali et arabe (sauf les statuts, uniquement en français). Les traductions se modifient dans « Pages », comme la version française. Modifier la version française ne met pas à jour les traductions : pensez à reporter le changement dans chaque langue. Les traductions somali et arabe doivent être relues par des locuteurs natifs avant la mise en ligne publique.

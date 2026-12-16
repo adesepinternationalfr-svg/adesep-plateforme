@@ -681,3 +681,20 @@ def test_personal_spaces_invitation_login_and_isolation():
         acc_id = db.scalar(select(PortalAccount.id).where(PortalAccount.email == "benevole.fictif@example.org"))
     admin_post(sec, "/admin/espaces", {"toggle": str(acc_id)})
     assert c2.get("/fr/espace", follow_redirects=False).status_code == 303
+
+
+def test_page_content_translated_with_notice(client):
+    en = client.get("/en/missions").text
+    assert "Our missions" in en and "French version prevails" in en and "Nos missions" not in en.split("<main")[1][:3000]
+    ar = client.get("/ar/missions").text
+    assert 'dir="rtl"' in ar and "مهامنا" in ar and "يُعتمد النص الفرنسي" in ar
+    so = client.get("/so/faq").text
+    assert "inta badan la is weydiiyo" in so and "Soomaali" in so
+    # menus traduits
+    assert ">Our missions<" in en or "Our missions</a>" in en
+    # les statuts ne sont jamais traduits : version française avec avertissement
+    st = client.get("/en/statuts").text
+    assert "has not been translated yet" in st
+    # interface des nouveautés traduite
+    assert "Our work in France" in client.get("/en/").text
+    assert "Member or volunteer space" in client.get("/en/espace/connexion").text

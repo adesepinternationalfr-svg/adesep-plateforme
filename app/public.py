@@ -38,6 +38,8 @@ def get_page(db: Session, slug: str, lang: str) -> tuple[Page | None, bool]:
 
 def nav(db: Session, lang: str):
     titles = {p.slug: p.title for p in db.scalars(select(Page).where(Page.lang == "fr"))}
+    if lang != "fr":
+        titles.update({p.slug: p.title for p in db.scalars(select(Page).where(Page.lang == lang, Page.status != "brouillon"))})
     return [(group, [(s, titles.get(s, s)) for s in slugs]) for group, slugs in content.NAV], \
            [(s, titles.get(s, s)) for s in content.FOOTER_LEGAL]
 

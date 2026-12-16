@@ -5,6 +5,10 @@
 <div class="wrap page">
   {% if prog_logo %}<img class="prog-logo" src="/static/img/{{ prog_logo[0] }}" alt="{{ prog_logo[1] }}" width="560" height="592">{% endif %}
   <h1>{{ t(page.title) }}</h1>
+  {% set tr_note = {"en": "Translation provided for information. In case of difference, the French version prevails.",
+                     "so": "Turjumaad macluumaad ah. Haddii ay kala duwanaadaan, nuqulka Faransiiska ayaa la raacayaa. Turjumaaddan waxaa dib u eegaya qof af-Soomaali ku hadla.",
+                     "ar": "ترجمة على سبيل الإعلام. في حال وجود اختلاف، يُعتمد النص الفرنسي. هذه الترجمة قيد المراجعة من قبل متحدث أصلي."} %}
+  {% if translated and lang != "fr" %}<p class="notice small">{{ tr_note[lang] }}</p>{% endif %}
   {% if not translated %}<p class="notice" lang="{{ lang }}">{{ t("Cette page n'est pas encore traduite. Version française ci-dessous.") }}</p>{% endif %}
   {% if page.status == "a_confirmer" %}<p class="notice warn">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
   {% if page.summary %}<p class="lead"{% if not translated %} lang="fr"{% endif %}>{{ page.summary }}</p>{% endif %}
