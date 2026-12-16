@@ -3,7 +3,7 @@
 {% if e.note %}<p class="notice">{{ e.note }}</p>{% endif %}
 <div class="toolbar"><form class="toolbar"><input name="q" value="{{ q }}" placeholder="Rechercher"><button class="btn small">OK</button></form>
 {% if can(user,e.key,'edit') %}<a class="btn small" href="/admin/m/{{ e.key }}/nouveau">+ Ajouter</a>{% endif %}
-{% if can(user,e.key,'export') %}<a class="btn small sec" href="/admin/m/{{ e.key }}/export.csv">CSV</a><a class="btn small sec" href="/admin/m/{{ e.key }}/export.xlsx">Excel</a>{% endif %}</div>
+{% if can(user,e.key,'export') %}<a class="btn small sec" href="/admin/m/{{ e.key }}/export.csv">CSV</a><a class="btn small sec" href="/admin/m/{{ e.key }}/export.xlsx">Excel</a>{% endif %}{% if e.key == "finances" and can(user,"finances","export") %}<a class="btn small sec" href="/admin/finances/export-comptable.csv">Journal pour l'expert-comptable</a>{% endif %}</div>
 {% if can(user,e.key,'edit') %}<details><summary>Importer un fichier CSV</summary>
 <form method="post" action="/admin/m/{{ e.key }}/import" enctype="multipart/form-data" class="toolbar"><input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="file" name="file" accept=".csv,text/csv" required><button class="btn small">Importer</button></form>

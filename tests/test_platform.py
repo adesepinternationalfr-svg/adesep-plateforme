@@ -728,3 +728,37 @@ def test_customs_rules_and_column_migration():
     assert {"poids_kg", "declaration_export", "valeur_declaree_eur"} <= cols
     with eng.connect() as conn:
         assert conn.execute(_text("SELECT reference FROM e_expeditions")).scalar() == "ANCIEN"
+
+
+def test_surplus_watch_partners_and_accounting_export():
+    from datetime import date, timedelta
+    co = login("coord-circ@example.org", "coordinateur")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    base = {"donateur": "Boulangerie fictive", "type": "alimentaire", "statut": "redistribué", "quantite": "20", "unite": "kg"}
+    assert admin_post(co, "/admin/m/collectes/nouveau", base).status_code == 422                       # date manquante
+    assert admin_post(co, "/admin/m/collectes/nouveau", {**base, "date_limite": hier, "type_date": "DLC (à consommer jusqu'au)"}).status_code == 422
+    assert admin_post(co, "/admin/m/collectes/nouveau", {**base, "date_limite": hier, "type_date": "DDM (de préférence avant)"}).status_code == 303
+    demain = (date.today() + timedelta(days=1)).isoformat()
+    admin_post(co, "/admin/m/collectes/nouveau", {**base, "statut": "collecté", "date_limite": demain, "type_date": "DLC (à consommer jusqu'au)"})
+    assert "produits alimentaires à date limite" in co.get("/admin/").text
+    # veille : doublon refusé, alerte de revérification
+    ap = {"intitule": "Appel fictif santé", "financeur": "Fondation Exemple", "lien": "https://exemple.org/appel-1", "statut": "repéré"}
+    assert admin_post(co, "/admin/m/subventions/nouveau", ap).status_code == 303
+    assert admin_post(co, "/admin/m/subventions/nouveau", {**ap, "lien": ""}).status_code == 422
+    assert admin_post(co, "/admin/m/subventions/nouveau", {**ap, "intitule": "Autre", "financeur": "Autre"}).status_code == 422
+    assert "à (re)vérifier" in co.get("/admin/").text
+    # partenaires : pas de convention sans vérifications
+    pa = {"organisation": "Partenaire fictif", "statut": "convention signée"}
+    assert admin_post(co, "/admin/m/partenaires/nouveau", pa).status_code == 422
+    ok = {**pa, "verif_existence": "on", "verif_comptes": "on", "verif_sanctions": "on"}
+    assert admin_post(co, "/admin/m/partenaires/nouveau", ok).status_code == 422
+    assert admin_post(co, "/admin/m/partenaires/nouveau", {**ok, "convention_ref": "DRIVE/convention-1"}).status_code == 303
+    # export comptable : réservé, opérations en attente exclues
+    assert co.get("/admin/finances/export-comptable.csv").status_code == 403
+    t = login("tres-cpt@example.org", "tresorier")
+    y = date.today().year
+    common = {"date_operation": f"{y}-03-01", "devise": "EUR", "taux_change": "1", "categorie": "dons"}
+    admin_post(t, "/admin/m/finances/nouveau", {**common, "libelle": "Don fictif", "sens": "recette", "montant_devise": "50"})
+    admin_post(t, "/admin/m/finances/nouveau", {**common, "libelle": "Gros achat fictif", "sens": "dépense", "montant_devise": "5000"})
+    csv_txt = t.get(f"/admin/finances/export-comptable.csv?annee={y}").text
+    assert "Don fictif" in csv_txt and "50,00" in csv_txt and "Gros achat fictif" not in csv_txt and "seconde validation" in csv_txt

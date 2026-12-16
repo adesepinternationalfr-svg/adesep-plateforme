@@ -216,6 +216,17 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
                                                                       Pe.date_fin >= today, Pe.date_fin <= today + timedelta(days=30)))
         if n_fin:
             alerts.append(f"{n_fin} contrat(s) ou mission(s) se terminant dans les 30 jours")
+    if can(user, "subventions"):
+        S = MODELS["subventions"]
+        n_rev = db.scalar(select(func.count()).select_from(S).where(S.statut.in_(["repéré", "éligibilité à vérifier"]),
+                                                                     or_(S.date_verification.is_(None), S.date_verification < today - timedelta(days=30))))
+        if n_rev:
+            alerts.append(f"Veille : {n_rev} appel(s) à (re)vérifier sur la source officielle")
+    if can(user, "collectes"):
+        C = MODELS["collectes"]
+        for c in db.scalars(select(C).where(C.type == "alimentaire", C.statut.in_(["collecté", "trié"]), C.date_limite.is_not(None),
+                                            C.date_limite <= today + timedelta(days=2))):
+            alerts.append(f"Collecte « {c.donateur} » : produits alimentaires à date limite le {c.date_limite:%d/%m/%Y}")
     if can(user, "membres"):
         Mb = MODELS["membres"]
         n_exp = db.scalar(select(func.count()).select_from(Mb).where(Mb.statut == "validé", Mb.valide_jusqu.is_not(None), Mb.valide_jusqu < today))
@@ -465,6 +476,16 @@ async def entity_save(request: Request, key: str, oid: int | None, user: User, d
     if user.role == "resp_antenne" and e.scoped_by_antenna:
         vals["antenne_id"] = user.antenna_id
     errors.update(business_errors(key, vals))
+    if key == "subventions" and not errors:
+        conds = []
+        if (vals.get("lien") or "").strip():
+            conds.append(M.lien == vals["lien"].strip())
+        if vals.get("intitule") and vals.get("financeur"):
+            conds.append((func.lower(M.intitule) == vals["intitule"].strip().lower()) & (func.lower(M.financeur) == vals["financeur"].strip().lower()))
+        if conds:
+            dup = db.scalar(select(M.id).where(or_(*conds), M.id != (obj.id if obj else 0)).limit(1))
+            if dup:
+                errors["intitule"] = f"Doublon : cet appel est déjà enregistré (fiche n° {dup})."
     old_step = getattr(obj, "etape", None) if obj is not None else None
     if errors:
         return arender(request, "entity_form.html", user, {"e": e, "obj": obj, "errors": errors, "values": fd}, 422)
@@ -779,6 +800,18 @@ def business_errors(key: str, vals: dict) -> dict:
             err["liste_colisage"] = "Référencez la liste de colisage et la facture pro forma (ou l'attestation de don) avant le départ."
     if key == "expeditions" and vals.get("statut") == "distribué" and not (vals.get("justificatif_reception") or "").strip():
         err["justificatif_reception"] = "Une distribution doit être justifiée par une preuve de réception."
+    if key == "collectes" and vals.get("type") == "alimentaire" and vals.get("statut") == "redistribué":
+        dl, td = vals.get("date_limite"), vals.get("type_date") or ""
+        if not dl or not td:
+            err["date_limite"] = "Indiquez la date limite et son type (DLC ou DDM) avant de redistribuer un produit alimentaire."
+        elif td.startswith("DLC") and dl < date.today():
+            err["date_limite"] = "DLC dépassée : ce produit ne peut pas être redistribué."
+    if key == "partenaires" and vals.get("statut") == "convention signée":
+        manque = [lbl for k, lbl in (("verif_existence", "existence légale"), ("verif_comptes", "comptes"), ("verif_sanctions", "listes de sanctions")) if not vals.get(k)]
+        if manque:
+            err["statut"] = "Vérifications à faire avant la convention : " + ", ".join(manque) + "."
+        elif not (vals.get("convention_ref") or "").strip():
+            err["convention_ref"] = "Référencez la convention signée."
     if key == "risques":
         for k in ("probabilite", "gravite"):
             if vals.get(k) is not None and not 1 <= vals[k] <= 5:
@@ -815,6 +848,38 @@ def after_save(db: Session, key: str, obj, user: User, old_step=None):
                 obj.statut_validation, obj.valide_par = "à valider", ""
             else:
                 obj.statut_validation, obj.valide_par = "sous le seuil", ""
+
+
+@router.get("/finances/export-comptable.csv")
+def finance_accounting_export(request: Request, annee: int = 0, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Journal des opérations pour l'expert-comptable (format tableur, séparateur « ; »).
+    Les opérations en attente de seconde validation sont exclues et comptées à part."""
+    require(user, "finances", "export")
+    F_ = MODELS["finances"]
+    year = annee or date.today().year
+    stmt = scoped(select(F_).where(F_.date_operation >= date(year, 1, 1), F_.date_operation <= date(year, 12, 31)),
+                  F_, ENTITY_BY_KEY["finances"], user).order_by(F_.date_operation, F_.id)
+    rows = db.scalars(stmt).all()
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=";")
+    w.writerow(["Date", "N° pièce", "Libellé", "Catégorie", "Débit (EUR)", "Crédit (EUR)", "Devise", "Montant en devise",
+                "Taux de change", "Date du taux", "Projet", "Antenne", "Justificatif", "Rapproché", "Validation", "Validée par"])
+    pending = 0
+    for r in rows:
+        if r.statut_validation == "à valider":
+            pending += 1
+            continue
+        amt = f"{(r.montant or 0):.2f}".replace(".", ",")
+        debit, credit = (amt, "") if r.sens == "dépense" else ("", amt)
+        w.writerow([r.date_operation.strftime("%d/%m/%Y"), f"OP{r.id:06d}", r.libelle, r.categorie, debit, credit, r.devise,
+                    f"{(r.montant_devise or 0):.2f}".replace(".", ","), str(r.taux_change or ""), r.date_change.strftime("%d/%m/%Y") if r.date_change else "",
+                    r.projet_id or "", r.antenne_id or "", r.justificatif or "", "oui" if r.rapprochement else "non", r.statut_validation or "", r.valide_par or ""])
+    if pending:
+        w.writerow([])
+        w.writerow([f"{pending} opération(s) exclue(s) : en attente de seconde validation."])
+    audit(db, user.email, "export_comptable", f"finances {year}", f"{len(rows) - pending} lignes", request)
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="ADESEP_journal_{year}.csv"'})
 
 
 @router.post("/finances/{oid}/valider")
