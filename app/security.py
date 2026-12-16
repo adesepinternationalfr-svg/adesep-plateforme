@@ -70,14 +70,14 @@ PERMS: dict[str, dict[str, set]] = {
     "super_admin": {"*": ALL, "users": ALL, "settings": ALL, "submissions": ALL, "confidential": ALL, "pages": ALL, "audit": RE, "backup": ALL},
     "president": {"*": ALL, "users": RW, "submissions": ALL, "confidential": RW, "pages": RW, "audit": RE, "backup": RE},
     "directeur": {"*": RW, "submissions": RW, "confidential": RW, "pages": RW, "audit": R},
-    "secretaire": {"assemblees": ALL, "cotisations": RW, "membres": ALL, "benevoles": RW, "documents": ALL, "communications": RW, "evenements": RW, "taches": RW,
+    "secretaire": {"obligations": ALL, "assemblees": ALL, "cotisations": RW, "membres": ALL, "benevoles": RW, "documents": ALL, "communications": RW, "evenements": RW, "taches": RW,
                    "partenaires": R, "projets": R, "submissions": RW, "pages": RW},
-    "tresorier": {"cotisations": ALL, "finances": ALL, "donateurs": RW, "subventions": RW, "campagnes": RW, "projets": R, "stocks": RE,
+    "tresorier": {"obligations": RW, "cotisations": ALL, "finances": ALL, "donateurs": RW, "subventions": RW, "campagnes": RW, "projets": R, "stocks": RE,
                   "membres": R, "indicateurs": RE, "documents": R},
-    "coordinateur": {"antennes": RW, "projets": RW, "taches": RW, "partenaires": RW, "financeurs": RW, "subventions": RW,
+    "coordinateur": {"obligations": RW, "antennes": RW, "projets": RW, "taches": RW, "partenaires": RW, "financeurs": RW, "subventions": RW,
                      "expeditions": RW, "stocks": RW, "indicateurs": RW, "beneficiaires": RW, "dossiers": RW, "benevoles": RW,
                      "evenements": RW, "submissions": R},
-    "resp_antenne": {"dossiers": RW, "projets": RW, "taches": RW, "benevoles": RW, "beneficiaires": RW, "indicateurs": RW, "antennes": R},
+    "resp_antenne": {"obligations": RW, "dossiers": RW, "projets": RW, "taches": RW, "benevoles": RW, "beneficiaires": RW, "indicateurs": RW, "antennes": R},
     "resp_projet": {"projets": RW, "taches": RW, "indicateurs": RW, "subventions": R, "stocks": R, "expeditions": R},
     "gestionnaire": {"dossiers": RW, "submissions": RW, "beneficiaires": RW, "taches": RW, "membres": R, "benevoles": R},
     "benevole": {"taches": R, "evenements": R, "assemblees": set()},
@@ -85,7 +85,7 @@ PERMS: dict[str, dict[str, set]] = {
     "auditeur": {"*": RE, "audit": RE},
 }
 # Modules exclus du joker "*" : ils doivent être accordés nommément
-SENSITIVE_MODULES = {"beneficiaires", "donateurs", "finances", "dossiers", "risques", "incidents", "conflits"}
+SENSITIVE_MODULES = {"beneficiaires", "donateurs", "finances", "dossiers", "risques", "incidents", "conflits", "personnel"}
 EXPLICIT_ONLY = {"users", "settings", "confidential", "audit", "backup"} | SENSITIVE_MODULES
 FIN_VALIDATORS = {"super_admin", "president", "tresorier", "directeur"}
 ADMIN_ROLES_REQUIRING_2FA = {"super_admin", "president", "directeur", "secretaire", "tresorier", "coordinateur", "auditeur"}

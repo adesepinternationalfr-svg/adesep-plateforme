@@ -16,7 +16,7 @@ from .security import hash_token
 
 router = APIRouter(prefix="/api/v1", tags=["API v1"])
 # Modules jamais exposés par l'API (données personnelles renforcées)
-API_EXCLUDED = {"beneficiaires", "donateurs", "membres", "benevoles"}
+API_EXCLUDED = {"beneficiaires", "donateurs", "membres", "benevoles", "personnel"}
 
 
 def token_auth(authorization: str = Header(default="")) -> ApiToken:

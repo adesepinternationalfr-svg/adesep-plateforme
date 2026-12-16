@@ -66,3 +66,9 @@ Administration → Sauvegarde → Télécharger : à conserver dans un dossier �
 
 ## Éthique (nouveau)
 Registre des risques, incidents et plaintes, conflits d'intérêts : réservés au Président, au Directeur exécutif (sans suppression) et à l'auditeur (lecture). Une personne mise en cause ne doit ni instruire ni consulter le dossier qui la concerne.
+
+## Calendrier des obligations
+Menu « Calendrier des obligations ». Saisissez chaque obligation avec son fondement (article des statuts, texte de loi, convention) et sa date. Le tableau de bord signale les échéances à moins de 30 jours et les retards. Rien n'est pré-rempli : chaque date doit être vérifiée. Un responsable d'antenne ne voit que les obligations de son antenne.
+
+## Ressources humaines
+Menu « Ressources humaines », réservé à la présidence, à la direction et au super-administrateur. Ne saisissez jamais de numéro de sécurité sociale, de pièce d'identité ni de donnée de santé : indiquez seulement la référence du dossier rangé dans un espace sécurisé.

@@ -81,3 +81,13 @@
 | Déploiement privé (Render + Supabase, UE) | AC : comptes à créer par l'association |
 | Nom de domaine | AC : disponibilité non vérifiable automatiquement, achat soumis à votre accord |
 | Mise en ligne publique | Après validation de la version privée |
+
+## Ajouts du 16 décembre 2026
+
+| Fonction | État | Vérification |
+|---|---|---|
+| Visuels des actions en France (8) et à l'international (10) sur l'accueil | Fait | Capture ordinateur et mobile ; logos d'organismes tiers floutés |
+| Logo officiel ADESEP INTERNATIONAL (en-tête, icônes, pied de page, aperçu de partage) | Fait | Capture |
+| Logo AMIRA HOPE sur la page du programme (recadré sans la mention erronée « ADEPS ») | Fait | Capture mobile |
+| Calendrier des obligations (statutaires, légales, financeurs, antennes) avec alertes à 30 jours et retards | Fait | Test automatisé |
+| Ressources humaines (salariés, volontaires, services civiques, stagiaires) : module sensible, exclu de l'API, alerte de fin de contrat | Fait | Test automatisé |

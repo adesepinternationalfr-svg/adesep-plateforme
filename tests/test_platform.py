@@ -588,3 +588,26 @@ def test_ethics_registers():
     a = login("aud2@example.org", "auditeur")
     assert a.get("/admin/m/incidents").status_code == 200
     assert admin_post(a, "/admin/m/incidents/nouveau", {"date_incident": "2026-12-01", "type": "fraude", "description": "x"}).status_code == 403
+
+
+def test_obligations_calendar_and_hr_module():
+    from datetime import date, timedelta
+    s = login("sec-obl@example.org", "secretaire")
+    soon = (date.today() + timedelta(days=10)).isoformat()
+    late = (date.today() - timedelta(days=3)).isoformat()
+    assert admin_post(s, "/admin/m/obligations/nouveau", {"intitule": "Assemblée générale annuelle (test)", "categorie": "statutaire",
+                      "fondement": "Statuts art. 16", "concerne": "siège", "echeance": soon, "periodicite": "annuelle", "statut": "à faire"}).status_code == 303
+    assert admin_post(s, "/admin/m/obligations/nouveau", {"intitule": "Déclaration de modification (test)", "categorie": "légale",
+                      "concerne": "siège", "echeance": late, "statut": "à faire"}).status_code == 303
+    dash = s.get("/admin/").text
+    assert "Assemblée générale annuelle (test)" in dash and "en retard depuis le" in dash
+    # RH : module sensible, fermé au secrétariat et aux bénévoles, ouvert à la direction, absent de l'API
+    assert s.get("/admin/m/personnel").status_code == 403
+    assert login("ben-rh@example.org", "benevole").get("/admin/m/personnel").status_code == 403
+    d = login("dir-rh@example.org", "directeur")
+    fin = (date.today() + timedelta(days=15)).isoformat()
+    assert admin_post(d, "/admin/m/personnel/nouveau", {"nom": "Fictif", "prenom": "Test", "statut_rh": "service civique",
+                      "poste": "Animation", "date_debut": "2026-12-01", "date_fin": fin, "etat": "en poste"}).status_code == 303
+    assert "se terminant dans les 30 jours" in d.get("/admin/").text
+    from app.api import API_EXCLUDED
+    assert "personnel" in API_EXCLUDED

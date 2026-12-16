@@ -202,6 +202,20 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
         T = MODELS["taches"]
         for t in db.scalars(select(T).where(T.echeance.is_not(None), T.echeance < today, T.statut != "terminée")):
             alerts.append(f"Tâche en retard : « {t.titre} » ({t.assigne_a or 'non assignée'})")
+    if can(user, "obligations"):
+        O = MODELS["obligations"]
+        q = select(O).where(O.echeance.is_not(None), O.echeance <= today + timedelta(days=30), O.statut.in_(["à faire", "en cours"]))
+        if user.role == "resp_antenne":
+            q = q.where(O.antenne_id == user.antenna_id)
+        for o in db.scalars(q.order_by(O.echeance)):
+            etat = "en retard depuis le" if o.echeance < today else "échéance le"
+            alerts.append(f"Obligation « {o.intitule} » : {etat} {o.echeance:%d/%m/%Y}")
+    if can(user, "personnel"):
+        Pe = MODELS["personnel"]
+        n_fin = db.scalar(select(func.count()).select_from(Pe).where(Pe.etat == "en poste", Pe.date_fin.is_not(None),
+                                                                      Pe.date_fin >= today, Pe.date_fin <= today + timedelta(days=30)))
+        if n_fin:
+            alerts.append(f"{n_fin} contrat(s) ou mission(s) se terminant dans les 30 jours")
     if can(user, "membres"):
         Mb = MODELS["membres"]
         n_exp = db.scalar(select(func.count()).select_from(Mb).where(Mb.statut == "validé", Mb.valide_jusqu.is_not(None), Mb.valide_jusqu < today))
