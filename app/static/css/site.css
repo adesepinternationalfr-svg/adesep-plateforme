@@ -95,3 +95,11 @@ html,body{overflow-x:clip}
 @media print{.adm aside,.noprint,.flash{display:none!important}.adm{display:block}.adm main{padding:0}.paper{border:0}}
 .adm aside .small{color:#cfe0e8}
 .adm aside .btn.sec{color:#073447;background:#fff}
+
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem;margin:1rem 0}.gallery.g5{grid-template-columns:repeat(5,1fr)}
+@media (max-width:900px){.gallery,.gallery.g5{grid-template-columns:repeat(3,1fr)}}@media (max-width:560px){.gallery,.gallery.g5{grid-template-columns:repeat(2,1fr)}}
+.gallery figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.gallery img{display:block;width:100%;height:auto}
+.gallery figcaption{padding:.5rem .6rem;font-weight:600;font-size:.9rem}
+.prog-logo{display:block;max-width:280px;width:100%;height:auto;margin:0 auto 1rem}
+.brand img{object-fit:contain}

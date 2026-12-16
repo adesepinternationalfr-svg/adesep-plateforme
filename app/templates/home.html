@@ -27,8 +27,32 @@
   </div>
 </section>
 
+
+<section class="wrap block">
+  <h2>{{ t("Nos actions en France") }}</h2>
+  <p class="muted">{{ t("Depuis Rennes, au plus près des familles.") }}</p>
+  <div class="gallery">
+    {% for f, title, alt in vis_fr %}
+    <figure><img src="/static/img/programmes/{{ f }}.jpg" alt="{{ title }} : {{ alt }}" loading="lazy" width="381" height="506"><figcaption>{{ title }}</figcaption></figure>
+    {% endfor %}
+  </div>
+</section>
+
 <section class="band">
   <div class="wrap block">
+    <h2>{{ t("Nos actions à l'international") }}</h2>
+    <p class="muted">{{ t("En Afrique de l'Est, notamment dans la région d'Awdal et au Somaliland.") }}</p>
+    <div class="gallery g5">
+      {% for f, title, alt in vis_int %}
+      <figure><img src="/static/img/programmes/{{ f }}.jpg" alt="{{ title }} : {{ alt }}" loading="lazy" width="320" height="505"><figcaption>{{ title }}</figcaption></figure>
+      {% endfor %}
+    </div>
+    <p class="small">{{ t("Visuels d'illustration. Ils présentent nos axes d'intervention ; chaque action est mise en œuvre selon les moyens et les partenariats confirmés.") }}</p>
+  </div>
+</section>
+
+<section class="wrap block">
+  <div>
     <h2>{{ t("Nos neuf pôles d'action") }}</h2>
     <ol class="poles">
       {% for title, ref, txt in poles %}<li><strong>{{ title }}</strong><span>{{ ref }}</span></li>{% endfor %}

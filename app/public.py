@@ -109,7 +109,8 @@ def home(request: Request, lang: str, db: Session = Depends(get_db)):
     request.session["lang"] = lang
     page, _ = get_page(db, "accueil", lang)
     progs = [(k, get_page(db, slug, lang)[0]) for k, slug in content.PROGRAM_SLUGS.items()]
-    return render(request, "home.html", page_ctx(db, lang, page=page, progs=progs, poles=content.POLES))
+    return render(request, "home.html", page_ctx(db, lang, page=page, progs=progs, poles=content.POLES,
+                                                   vis_fr=content.VISUELS_FR, vis_int=content.VISUELS_INT))
 
 
 @router.get(f"/{LANG_RE}/recherche")
@@ -131,7 +132,8 @@ def programme(request: Request, lang: str, key: str, db: Session = Depends(get_d
     page, translated = get_page(db, slug, lang) if slug else (None, True)
     if not page:
         return render(request, "error.html", page_ctx(db, lang, code=404), status=404)
-    return render(request, "page.html", page_ctx(db, lang, page=page, translated=translated, items=None))
+    return render(request, "page.html", page_ctx(db, lang, page=page, translated=translated, items=None,
+                                                 prog_logo=content.PROGRAM_LOGOS.get(key)))
 
 
 LISTINGS = {  # page -> (module, filtre public, colonnes affichées)

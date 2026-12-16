@@ -6,7 +6,7 @@
 <title>{% block title %}ADESEP INTERNATIONAL{% endblock %}</title>
 <meta name="description" content="{% block desc %}{{ t('Solidarité, santé, éducation et développement durable, de Rennes à l\'Afrique de l\'Est.') }}{% endblock %}">
 {% if config.PREVIEW_PASSWORD %}<meta name="robots" content="noindex, nofollow">{% endif %}
-<link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/static/img/favicon.png" type="image/png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0B4F6C">
 <link rel="apple-touch-icon" href="/static/img/icon-192.png">
@@ -14,15 +14,15 @@
 {% for l in LANGS %}<link rel="alternate" hreflang="{{ l }}" href="{{ config.SITE_URL }}/{{ l }}{{ path_no_lang }}">
 {% endfor %}<meta property="og:site_name" content="ADESEP INTERNATIONAL">
 <meta property="og:title" content="{{ self.title() }}">
-<meta property="og:image" content="{{ config.SITE_URL }}/static/img/logo.svg">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"NGO","name":"ADESEP INTERNATIONAL","url":"{{ config.SITE_URL }}","logo":"{{ config.SITE_URL }}/static/img/logo.svg","address":{"@type":"PostalAddress","streetAddress":"6 Cours de Bohème","postalCode":"35200","addressLocality":"Rennes","addressCountry":"FR"},"areaServed":["France","Somaliland","Ethiopia","Djibouti"]}</script>
+<meta property="og:image" content="{{ config.SITE_URL }}/static/img/logo-adesep.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"NGO","name":"ADESEP INTERNATIONAL","url":"{{ config.SITE_URL }}","logo":"{{ config.SITE_URL }}/static/img/logo-adesep.png","address":{"@type":"PostalAddress","streetAddress":"6 Cours de Bohème","postalCode":"35200","addressLocality":"Rennes","addressCountry":"FR"},"areaServed":["France","Somaliland","Ethiopia","Djibouti"]}</script>
 </head>
 <body>
 <a class="skip" href="#main">{{ t("Aller au contenu") }}</a>
 <div class="strip"><div class="wrap"><nav class="langs" aria-label="{{ t('Langue') }}">{% for l in LANGS %}<a href="/{{ l }}{{ path_no_lang }}" lang="{{ l }}" hreflang="{{ l }}" {% if l == lang %}aria-current="true"{% endif %}>{{ LANG_NAMES[l] }}</a>{% endfor %}</nav></div></div>
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="/{{ lang }}/"><img src="/static/img/logo.svg" alt="" width="44" height="44"><span>ADESEP<small>INTERNATIONAL</small></span></a>
+    <a class="brand" href="/{{ lang }}/"><img src="/static/img/logo-adesep.png" alt="" width="64" height="45"><span>ADESEP<small>INTERNATIONAL</small></span></a>
     <button class="menu-btn" aria-expanded="false" aria-controls="nav">{{ t("Menu") }}</button>
     <nav id="nav" aria-label="Navigation principale">
       <ul class="menu">

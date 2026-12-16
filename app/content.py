@@ -143,3 +143,31 @@ DEFAULT_ANTENNAS = [
     ("Antenne Jijiga", "Éthiopie", "Jijiga", "projet d'implantation"),
     ("Antenne Dire Dawa", "Éthiopie", "Dire Dawa", "projet d'implantation"),
 ]
+
+
+# Visuels des axes d'action (illustrations fournies par l'association, découpées en cartes).
+# Les logos d'organismes tiers (CAF, France Travail/Pôle emploi, Assurance Maladie, CDAS, République française)
+# présents sur trois visuels ont été floutés : aucun partenariat n'est revendiqué.
+VISUELS_FR = [
+    ("fr_orientation", "Information et orientation", "Orientation vers les services sociaux, de santé et d'emploi"),
+    ("fr_administratif", "Aide administrative", "Aide pour constituer un dossier et remplir des formulaires"),
+    ("fr_alphabetisation", "Alphabétisation et français", "Cours pour lire, écrire, comprendre et parler le français"),
+    ("fr_emploi", "Emploi et insertion professionnelle", "CV, lettre de motivation, préparation aux entretiens"),
+    ("fr_autisme", "Autisme : accompagnement des familles", "Écoute, orientation et soutien aux familles"),
+    ("fr_sante", "Santé et prévention", "Information sur le dépistage, la vaccination et l'hygiène de vie"),
+    ("fr_couture", "Couture : formation et insertion", "Ateliers d'apprentissage et projet professionnel"),
+    ("fr_proprete", "Propreté du quartier", "Sensibilisation, nettoyage et tri des déchets"),
+]
+VISUELS_INT = [
+    ("int_education", "Éducation et alphabétisation", "Femmes, filles et jeunes"),
+    ("int_sante", "Santé et prévention", "Santé maternelle et infantile, nutrition, sensibilisation"),
+    ("int_eau", "Eau, hygiène et assainissement", "Accès à l'eau potable, hygiène, latrines"),
+    ("int_agriculture", "Agriculture et élevage", "Sécurité alimentaire et résilience climatique"),
+    ("int_peche", "Pêche et économie bleue", "Formation, équipements et valorisation"),
+    ("int_entrepreneuriat", "Entrepreneuriat et coopératives", "Activités génératrices de revenus"),
+    ("int_formation", "Formation et emploi des jeunes", "Formation professionnelle et insertion"),
+    ("int_humanitaire", "Aide humanitaire d'urgence", "Soutien aux populations touchées par une crise"),
+    ("int_handicap", "Handicap et protection", "Inclusion et accès aux services"),
+    ("int_environnement", "Environnement et climat", "Reboisement et gestion des ressources"),
+]
+PROGRAM_LOGOS = {"amira-hope": ("amira-hope.png", "Logo du programme AMIRA HOPE : l'espoir pour chaque enfant")}
