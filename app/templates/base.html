@@ -14,7 +14,7 @@
 {% for l in LANGS %}<link rel="alternate" hreflang="{{ l }}" href="{{ config.SITE_URL }}/{{ l }}{{ path_no_lang }}">
 {% endfor %}<meta property="og:site_name" content="ADESEP INTERNATIONAL">
 <meta property="og:title" content="{{ self.title() }}">
-<meta property="og:image" content="{{ config.SITE_URL }}/static/img/logo-adesep.png">
+<meta property="og:image" content="{{ config.SITE_URL }}/static/img/logo-adesep-complet.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"NGO","name":"ADESEP INTERNATIONAL","url":"{{ config.SITE_URL }}","logo":"{{ config.SITE_URL }}/static/img/logo-adesep.png","address":{"@type":"PostalAddress","streetAddress":"6 Cours de Bohème","postalCode":"35200","addressLocality":"Rennes","addressCountry":"FR"},"areaServed":["France","Somaliland","Ethiopia","Djibouti"]}</script>
 </head>
 <body>
@@ -22,7 +22,7 @@
 <div class="strip"><div class="wrap"><nav class="langs" aria-label="{{ t('Langue') }}">{% for l in LANGS %}<a href="/{{ l }}{{ path_no_lang }}" lang="{{ l }}" hreflang="{{ l }}" {% if l == lang %}aria-current="true"{% endif %}>{{ LANG_NAMES[l] }}</a>{% endfor %}</nav></div></div>
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="/{{ lang }}/"><img src="/static/img/logo-adesep.png" alt="" width="64" height="45"><span>ADESEP<small>INTERNATIONAL</small></span></a>
+    <a class="brand" href="/{{ lang }}/"><img src="/static/img/logo-adesep.png" alt="" width="66" height="61"><span>ADESEP<small>INTERNATIONAL</small></span></a>
     <button class="menu-btn" aria-expanded="false" aria-controls="nav">{{ t("Menu") }}</button>
     <nav id="nav" aria-label="Navigation principale">
       <ul class="menu">
@@ -44,6 +44,7 @@
 <footer class="foot">
   <div class="wrap cols">
     <div>
+      <img class="foot-logo" src="/static/img/logo-adesep-complet.png" alt="Logo ADESEP INTERNATIONAL : agir ensemble pour un avenir durable et solidaire" width="150" height="150" loading="lazy">
       <p class="brand-foot">ADESEP INTERNATIONAL</p>
       <p>{{ t("Association loi 1901 — déclaration déposée le 15/12/2026, récépissé en attente") }}</p>
       <p>{{ t("Siège : 6 Cours de Bohème, 35200 Rennes, France") }}</p>

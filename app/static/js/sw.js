@@ -1,6 +1,6 @@
 /* Service worker ADESEP : fonctionnement hors connexion des PAGES PUBLIQUES uniquement.
    Jamais de mise en cache de l'administration, de l'API, des formulaires envoyés ni de la vérification de carte. */
-const VERSION = "adesep-v2";
+const VERSION = "adesep-v3";
 const CORE = ["/static/css/site.css", "/static/js/site.js", "/static/img/logo-adesep.png", "/fr/", "/fr/hors-connexion"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));

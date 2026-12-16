@@ -102,4 +102,5 @@ html,body{overflow-x:clip}
 .gallery img{display:block;width:100%;height:auto}
 .gallery figcaption{padding:.5rem .6rem;font-weight:600;font-size:.9rem}
 .prog-logo{display:block;max-width:280px;width:100%;height:auto;margin:0 auto 1rem}
-.brand img{object-fit:contain}
+.brand img{object-fit:contain;width:66px;height:61px}
+.foot-logo{background:#fff;border-radius:12px;padding:4px;display:block;margin-bottom:.6rem}
