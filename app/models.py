@@ -184,3 +184,21 @@ class DossierEvent(Base):
     user_email: Mapped[str] = mapped_column(String(255), default="")
     type: Mapped[str] = mapped_column(String(30))
     texte: Mapped[str] = mapped_column(Text, default="")
+
+
+class PortalAccount(Base):
+    """Espace personnel d'un adhérent ou d'un bénévole. Créé uniquement sur invitation d'un administrateur."""
+    __tablename__ = "portal_accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    membre_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    benevole_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255), default="")
+    invite_hash: Mapped[str] = mapped_column(String(128), default="", index=True)
+    invite_expires: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    last_login: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

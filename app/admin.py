@@ -19,7 +19,7 @@ from . import backup, config, i18n, mailer
 from .db import get_db
 from .entities import ENTITIES, ENTITY_BY_KEY, MODELS
 from .forms_def import FORM_BY_KEY, FORMS
-from .models import (ApiToken, Assemblee, AuditLog, Cotisation, DossierEvent, Outbox, Page, Presence, Resolution, Sequence,
+from .models import (PortalAccount, ApiToken, Assemblee, AuditLog, Cotisation, DossierEvent, Outbox, Page, Presence, Resolution, Sequence,
                      Submission, Translation, User, now)
 from .security import (ADMIN_ROLES_REQUIRING_2FA, FIN_VALIDATORS, ROLES, audit, can, check_csrf, client_key, hash_password, hash_token,
                        is_locked, new_totp_secret, password_problem, rate_limited, require, totp_uri, verify_password,
@@ -1101,3 +1101,66 @@ def members_register(request: Request, user: User = Depends(current_user), db: S
     rows = db.scalars(select(M).where(M.numero_adherent.is_not(None)).order_by(M.numero_adherent)).all()
     audit(db, user.email, "registre_membres", request=request)
     return arender(request, "registre.html", user, {"rows": rows, "today": date.today()})
+
+
+# ------------------------------------------------------------------ espaces personnels : invitations
+
+INVITE_DAYS = 7
+
+
+@router.get("/espaces")
+def portal_accounts(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not (can(user, "membres", "edit") or can(user, "benevoles", "edit")):
+        raise HTTPException(403)
+    rows = db.scalars(select(PortalAccount).order_by(PortalAccount.id.desc())).all()
+    return arender(request, "espaces.html", user, {"rows": rows, "now": now(), "new": request.session.pop("new_invite", None),
+                                                    "msg": request.session.pop("espace_msg", None)})
+
+
+@router.post("/espaces")
+async def portal_accounts_save(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    fd = await form_data(request)
+    if fd.get("toggle"):
+        acc = db.get(PortalAccount, int(fd["toggle"]))
+        module = "membres" if acc and acc.membre_id else "benevoles"
+        require(user, module, "edit")
+        if acc:
+            acc.active = not acc.active
+            db.commit()
+            audit(db, user.email, "espace_active" if acc.active else "espace_desactive", acc.email, request=request)
+        return redirect("/admin/espaces")
+    kind = fd.get("kind")
+    if kind not in ("membres", "benevoles"):
+        raise HTTPException(400)
+    require(user, kind, "edit")
+    try:
+        oid = int(fd.get("oid") or 0)
+    except ValueError:
+        oid = 0
+    person = db.get(MODELS[kind], oid)
+    email = (getattr(person, "email", "") or "").strip().lower() if person else ""
+    if not person or not email:
+        request.session["espace_msg"] = "Fiche introuvable ou sans adresse e-mail : complétez d'abord la fiche."
+        return redirect("/admin/espaces")
+    if kind == "membres" and person.statut != "validé":
+        request.session["espace_msg"] = "Un espace adhérent n'est ouvert qu'après validation de l'adhésion."
+        return redirect("/admin/espaces")
+    acc = db.scalar(select(PortalAccount).where(PortalAccount.email == email))
+    if not acc:
+        acc = PortalAccount(email=email, created_by=user.email)
+        db.add(acc)
+    if kind == "membres":
+        acc.membre_id = person.id
+    else:
+        acc.benevole_id = person.id
+    tok = secrets.token_urlsafe(32)
+    acc.invite_hash, acc.invite_expires, acc.active = hash_token(tok), now() + timedelta(days=INVITE_DAYS), True
+    db.commit()
+    link = f"{config.SITE_URL}/espace/activation/{tok}"
+    mailer.queue(db, email, "ADESEP INTERNATIONAL : activez votre espace personnel",
+                 f"Bonjour,\n\nUn espace personnel vient d'être ouvert pour vous sur le site d'ADESEP INTERNATIONAL.\n"
+                 f"Pour choisir votre mot de passe, ouvrez ce lien (valable {INVITE_DAYS} jours, utilisable une seule fois) :\n{link}\n\n"
+                 f"Si vous n'êtes pas à l'origine de cette démarche, ignorez ce message.\n")
+    audit(db, user.email, "espace_invitation", f"{kind}#{person.id}", request=request)
+    request.session["new_invite"] = {"email": email, "link": link}
+    return redirect("/admin/espaces")

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Mon espace") }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page narrow">
+  <h1>{{ t("Mon espace") }}</h1>
+  <p class="lead">{{ t("Espace réservé aux adhérents et bénévoles ayant reçu une invitation de l'association.") }}</p>
+  {% if activated %}<p class="notice">{{ t("Votre mot de passe est enregistré. Vous pouvez vous connecter.") }}</p>{% endif %}
+  {% if error %}<p class="notice warn" role="alert">{{ t(error) }}</p>{% endif %}
+  <form method="post" class="form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t("E-mail") }}<input type="email" name="email" autocomplete="username" required></label>
+    <label>{{ t("Mot de passe") }}<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn">{{ t("Se connecter") }}</button>
+  </form>
+  <p class="small">{{ t("Pas encore d'accès ? Adressez-vous à l'association : l'espace s'ouvre sur invitation, après validation de votre adhésion ou de votre engagement bénévole.") }}
+    <a href="/{{ lang }}/contact">{{ t("Contact") }}</a></p>
+</div>
+{% endblock %}

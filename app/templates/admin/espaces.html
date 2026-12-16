@@ -1,0 +1,16 @@
+{% extends "admin/abase.html" %}{% block title %}Espaces personnels{% endblock %}
+{% block content %}<h1>Espaces personnels des adhérents et bénévoles</h1>
+<p>Un espace s'ouvre uniquement sur invitation : la personne reçoit un lien personnel, valable {{ 7 }} jours et utilisable une seule fois, pour choisir son mot de passe. Elle y voit sa propre situation, rien d'autre.</p>
+{% if msg %}<p class="notice warn">{{ msg }}</p>{% endif %}
+{% if new %}<p class="notice">Invitation créée pour <strong>{{ new.email }}</strong>. Le message est placé dans la file d'envoi. Si l'envoi d'e-mails n'est pas encore configuré, transmettez ce lien à la personne elle-même, par un canal sûr — il ne sera plus affiché :<br><span class="mono">{{ new.link }}</span></p>{% endif %}
+<form method="post" class="toolbar"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <select name="kind"><option value="membres">Adhérent (n° de fiche)</option><option value="benevoles">Bénévole (n° de fiche)</option></select>
+  <input name="oid" type="number" min="1" placeholder="N° de la fiche" required>
+  <button class="btn small">Inviter</button></form>
+<table class="tbl"><tr><th>E-mail</th><th>Lien</th><th>État</th><th>Dernière connexion</th><th></th></tr>
+{% for a in rows %}<tr><td>{{ a.email }}</td>
+<td>{% if a.membre_id %}adhérent n° {{ a.membre_id }}{% endif %}{% if a.membre_id and a.benevole_id %} · {% endif %}{% if a.benevole_id %}bénévole n° {{ a.benevole_id }}{% endif %}</td>
+<td>{% if not a.active %}désactivé{% elif a.password_hash %}actif{% elif a.invite_expires and a.invite_expires > now %}invitation en attente{% else %}invitation expirée{% endif %}</td>
+<td>{{ a.last_login.strftime('%d/%m/%Y %H:%M') if a.last_login else '—' }}</td>
+<td><form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small {{ 'danger' if a.active }}" name="toggle" value="{{ a.id }}">{{ 'Désactiver' if a.active else 'Réactiver' }}</button></form></td></tr>
+{% else %}<tr><td colspan="5">Aucun espace ouvert.</td></tr>{% endfor %}</table>{% endblock %}

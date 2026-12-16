@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Activer mon espace") }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page narrow">
+  <h1>{{ t("Activer mon espace") }}</h1>
+  {% if not acc %}
+  <p class="notice warn">{{ t("Ce lien n'est plus valable : il a expiré ou a déjà servi. Demandez une nouvelle invitation à l'association.") }}</p>
+  {% else %}
+  <p>{{ t("Choisissez votre mot de passe pour") }} <strong>{{ acc.email }}</strong>.</p>
+  <p class="small">{{ t("Au moins 12 caractères, avec au moins trois types parmi : minuscules, majuscules, chiffres, symboles.") }}</p>
+  {% if error %}<p class="notice warn" role="alert">{{ t(error) }}</p>{% endif %}
+  <form method="post" class="form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="email" name="username" value="{{ acc.email }}" autocomplete="username" hidden readonly>
+    <label>{{ t("Nouveau mot de passe") }}<input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+    <label>{{ t("Confirmez le mot de passe") }}<input type="password" name="password2" autocomplete="new-password" minlength="12" required></label>
+    <button class="btn">{{ t("Enregistrer") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

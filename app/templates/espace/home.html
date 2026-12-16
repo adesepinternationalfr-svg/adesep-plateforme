@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Mon espace") }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page">
+  <div class="espace-head"><h1>{{ t("Mon espace") }}</h1>
+    <form method="post" action="/{{ lang }}/espace/deconnexion"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small ghost">{{ t("Se déconnecter") }}</button></form></div>
+  <p class="muted">{{ acc.email }}</p>
+
+  {% if m %}
+  <section class="card-block">
+    <h2>{{ t("Mon adhésion") }}</h2>
+    <dl class="kv">
+      <dt>{{ t("Nom") }}</dt><dd>{{ m.prenom }} {{ m.nom }}</dd>
+      <dt>{{ t("N° d'adhérent") }}</dt><dd>{{ m.numero_adherent or "—" }}</dd>
+      <dt>{{ t("Type d'adhésion") }}</dt><dd>{{ m.type_adhesion or "—" }}</dd>
+      <dt>{{ t("Statut") }}</dt><dd>{{ t(m.statut) }}</dd>
+      <dt>{{ t("Valide jusqu'au") }}</dt><dd>{% if m.valide_jusqu %}{{ m.valide_jusqu.strftime('%d/%m/%Y') }} {% if not valid %}<span class="tag warn">{{ t("à renouveler") }}</span>{% endif %}{% else %}—{% endif %}</dd>
+    </dl>
+    {% if m.numero_adherent %}<p><a class="btn small" href="/{{ lang }}/espace/carte">{{ t("Ma carte d'adhérent") }}</a></p>{% endif %}
+    <h3>{{ t("Mes cotisations") }}</h3>
+    {% if cotis %}<table class="tbl"><tr><th>{{ t("Année") }}</th><th>{{ t("Montant") }}</th><th>{{ t("Date") }}</th></tr>
+      {% for c in cotis %}<tr><td>{{ c.annee }}</td><td>{{ '%.2f'|format(c.montant) }} {{ c.devise }}</td><td>{{ c.date_paiement.strftime('%d/%m/%Y') }}</td></tr>{% endfor %}</table>
+    {% else %}<p class="muted">{{ t("Aucune cotisation enregistrée.") }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if b %}
+  <section class="card-block">
+    <h2>{{ t("Mon engagement bénévole") }}</h2>
+    <dl class="kv">
+      <dt>{{ t("Statut") }}</dt><dd>{{ t(b.statut) }}</dd>
+      <dt>{{ t("Zone") }}</dt><dd>{{ b.zone or "—" }}</dd>
+      <dt>{{ t("Disponibilités") }}</dt><dd>{{ b.disponibilites or "—" }}</dd>
+    </dl>
+    <h3>{{ t("Mes tâches en cours") }}</h3>
+    {% if taches %}<ul>{% for x in taches %}<li><strong>{{ x.titre }}</strong>{% if x.echeance %} — {{ t("échéance") }} {{ x.echeance.strftime('%d/%m/%Y') }}{% endif %} ({{ t(x.statut) }})</li>{% endfor %}</ul>
+    {% else %}<p class="muted">{{ t("Aucune tâche en cours.") }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card-block">
+    <h2>{{ t("Prochains événements") }}</h2>
+    {% if evts %}<ul>{% for e in evts %}<li>{{ e.date_evenement.strftime('%d/%m/%Y') }} — <strong>{{ e.titre }}</strong>{% if e.lieu %}, {{ e.lieu }}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">{{ t("Aucun événement annoncé pour le moment.") }}</p>{% endif %}
+  </section>
+
+  <section class="card-block">
+    <h2>{{ t("Mes données") }}</h2>
+    <p>{{ t("Une information est inexacte, ou vous souhaitez exercer vos droits (accès, rectification, effacement) ?") }}
+      <a href="/{{ lang }}/formulaire/rgpd">{{ t("Faire une demande") }}</a></p>
+  </section>
+
+  <section class="card-block" id="securite">
+    <h2>{{ t("Sécurité") }}</h2>
+    {% if pw_msg %}<p class="notice" role="status">{{ t(pw_msg) }}</p>{% endif %}
+    <form method="post" action="/{{ lang }}/espace/mot-de-passe" class="form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>{{ t("Mot de passe actuel") }}<input type="password" name="old" autocomplete="current-password" required></label>
+      <label>{{ t("Nouveau mot de passe") }}<input type="password" name="new" autocomplete="new-password" minlength="12" required></label>
+      <button class="btn small">{{ t("Changer le mot de passe") }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

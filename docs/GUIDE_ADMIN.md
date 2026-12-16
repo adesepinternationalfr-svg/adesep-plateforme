@@ -72,3 +72,6 @@ Menu « Calendrier des obligations ». Saisissez chaque obligation avec son fond
 
 ## Ressources humaines
 Menu « Ressources humaines », réservé à la présidence, à la direction et au super-administrateur. Ne saisissez jamais de numéro de sécurité sociale, de pièce d'identité ni de donnée de santé : indiquez seulement la référence du dossier rangé dans un espace sécurisé.
+
+## Espaces personnels (adhérents et bénévoles)
+Menu « Espaces personnels ». Choisissez « Adhérent » ou « Bénévole », indiquez le n° de la fiche et cliquez « Inviter ». La fiche doit avoir une adresse e-mail ; pour un adhérent, l'adhésion doit être validée. Le lien d'activation est valable 7 jours et ne sert qu'une fois. Tant que l'envoi d'e-mails n'est pas configuré, transmettez vous-même le lien affiché, directement à la personne. Le bouton « Désactiver » coupe l'accès immédiatement. Dans son espace, la personne ne voit que sa propre situation et ne peut rien modifier : une correction se demande par le formulaire « droits sur les données ».

@@ -22,6 +22,7 @@
   {% if can(user,'users') %}<a href="/admin/utilisateurs">Utilisateurs et rôles</a>{% endif %}
   {% if can(user,'audit') %}<a href="/admin/journal">Journal des opérations</a>{% endif %}
   {% if can(user,'backup') %}<a href="/admin/sauvegarde">Sauvegarde</a>{% endif %}
+  {% if can(user,'membres','edit') or can(user,'benevoles','edit') %}<a href="/admin/espaces">Espaces personnels</a>{% endif %}
   {% if can(user,'settings') %}<a href="/admin/api">Jetons API</a>{% endif %}
   <a href="/admin/mot-de-passe">Mon mot de passe</a>
   <a href="/fr/" target="_blank" rel="noopener">Voir le site</a>

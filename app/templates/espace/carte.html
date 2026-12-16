@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Ma carte d'adhérent") }} — ADESEP INTERNATIONAL{% endblock %}
+{% block content %}
+<div class="wrap page narrow">
+  <div class="member-card">
+    <div class="mc-head"><img src="/static/img/logo-adesep.png" alt="" width="54" height="50"><div><strong>ADESEP INTERNATIONAL</strong><br><span class="small">{{ t("Carte d'adhérent") }}</span></div></div>
+    <p class="mc-name">{{ m.prenom }} {{ m.nom }}</p>
+    <p>{{ t("N°") }} <strong>{{ m.numero_adherent }}</strong></p>
+    <p>{{ t("Valide jusqu'au") }} {{ m.valide_jusqu.strftime('%d/%m/%Y') if m.valide_jusqu else "—" }}{% if not valid %} — <strong>{{ t("expirée") }}</strong>{% endif %}</p>
+    <div class="mc-qr">{{ qr }}</div>
+    <p class="small">{{ t("Le QR code permet de vérifier la validité de la carte sur le site de l'association.") }}</p>
+  </div>
+  <p><a href="/{{ lang }}/espace">← {{ t("Retour à mon espace") }}</a></p>
+</div>
+{% endblock %}

@@ -93,3 +93,4 @@
 | Ressources humaines (salariés, volontaires, services civiques, stagiaires) : module sensible, exclu de l'API, alerte de fin de contrat | Fait | Test automatisé |
 | Carte interactive des implantations (page Antennes) : vue d'ensemble + zoom Corne de l'Afrique, détail au toucher ou au clavier, statut lu en base | Fait | Test automatisé + captures ordinateur et mobile |
 | Sauvegarde hebdomadaire chiffrée via GitHub Actions, avec un accès base en lecture seule | Prête, à activer (3 secrets GitHub) | Accès lecture seule vérifié dans Supabase |
+| Espaces personnels adhérents et bénévoles : ouverture sur invitation (lien unique, 7 jours), adhésion, carte avec QR, cotisations, tâches, événements, demande de rectification, changement de mot de passe, désactivation | Fait | Test automatisé (isolation entre personnes, lien à usage unique, verrouillage) + captures mobile |

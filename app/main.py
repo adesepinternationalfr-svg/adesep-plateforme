@@ -12,6 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import config, i18n
 from .admin import Redirect, purge_expired
 from .admin import router as admin_router
+from .portal import router as portal_router
 from .api import router as api_router
 from .db import SessionLocal
 from .public import router as public_router
@@ -84,4 +85,5 @@ async def _http(request: Request, exc: HTTPException):
 
 app.include_router(api_router)
 app.include_router(admin_router)
+app.include_router(portal_router)
 app.include_router(public_router)

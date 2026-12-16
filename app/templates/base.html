@@ -50,7 +50,7 @@
       <p>{{ t("Siège : 6 Cours de Bohème, 35200 Rennes, France") }}</p>
       <p>{% if config.RNA_NUMBER %}RNA : {{ config.RNA_NUMBER }}{% else %}{{ t("Numéro RNA : en attente de confirmation officielle") }}{% endif %}</p>
     </div>
-    <div><ul class="plain">{% for slug, title in footer %}<li><a href="/{{ lang }}/{{ slug }}">{{ t(title) }}</a></li>{% endfor %}</ul></div>
+    <div><ul class="plain">{% for slug, title in footer %}<li><a href="/{{ lang }}/{{ slug }}">{{ t(title) }}</a></li>{% endfor %}<li><a href="/{{ lang }}/espace/connexion">{{ t("Mon espace adhérent ou bénévole") }}</a></li></ul></div>
     <div><ul class="plain">
       <li><a href="/{{ lang }}/formulaire/newsletter">{{ t("Recevoir la lettre d'information") }}</a></li>
       <li><a href="/{{ lang }}/formulaire/rgpd">{{ t("Exercer vos droits sur vos données") }}</a></li>

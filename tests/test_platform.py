@@ -620,3 +620,64 @@ def test_interactive_map_on_antennas_page(client):
     # aucune implantation présentée comme enregistrée sans justificatif
     assert "non justifié à ce jour" in html and ">justifié<" not in html
     assert client.get("/static/img/carte.svg").status_code == 200
+
+
+def test_personal_spaces_invitation_login_and_isolation():
+    import re as _re
+    from datetime import date
+    from app.models import PortalAccount
+    sec = login("sec-esp@example.org", "secretaire")
+    with SessionLocal() as db:
+        M, B = MODELS["membres"], MODELS["benevoles"]
+        m1 = M(nom="Fictif", prenom="Amina", email="amina.fictif@example.org", statut="validé", numero_adherent="ADS-M-2026-9001",
+               carte_token="tok-esp-1", valide_jusqu=date(2099, 12, 31))
+        m2 = M(nom="Autre", prenom="Personne", email="autre.fictif@example.org", statut="validé", numero_adherent="ADS-M-2026-9002")
+        m3 = M(nom="Attente", prenom="Test", email="attente.fictif@example.org", statut="en attente de validation")
+        b1 = B(nom="Benevole", prenom="Test", email="benevole.fictif@example.org", statut="actif")
+        db.add_all([m1, m2, m3, b1]); db.commit()
+        ids = m1.id, m3.id, b1.id
+        T = MODELS["taches"]
+        db.add(T(titre="Tâche visible du bénévole", assigne_a="benevole.fictif@example.org", statut="à faire"))
+        db.add(T(titre="Tâche d'une autre personne", assigne_a="x@example.org", statut="à faire")); db.commit()
+    # pas d'espace avant validation de l'adhésion
+    admin_post(sec, "/admin/espaces", {"kind": "membres", "oid": str(ids[1])})
+    assert "après validation" in sec.get("/admin/espaces").text
+    # invitation d'un adhérent validé
+    assert admin_post(sec, "/admin/espaces", {"kind": "membres", "oid": str(ids[0])}).status_code == 303
+    page = sec.get("/admin/espaces").text
+    tok = _re.search(r"/espace/activation/([\w-]+)", page).group(1)
+    # les non habilités ne peuvent pas inviter
+    assert login("tres-esp@example.org", "tresorier").get("/admin/espaces").status_code == 403
+    # activation : mot de passe faible refusé, puis lien à usage unique
+    c = TestClient(app, headers={"x-forwarded-for": "203.0.113.77"})
+    act = c.get(f"/espace/activation/{tok}")
+    assert act.status_code == 200 and "amina.fictif@example.org" in act.text
+    assert c.post(f"/espace/activation/{tok}", data={"csrf": csrf_of(act.text), "password": "court", "password2": "court"}).status_code == 422
+    r = c.post(f"/espace/activation/{tok}", data={"csrf": csrf_of(act.text), "password": "Espace-Fictif-2026", "password2": "Espace-Fictif-2026"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert c.get(f"/espace/activation/{tok}").status_code == 410
+    # connexion : erreur générique puis succès
+    lp = c.get("/fr/espace/connexion").text
+    assert c.post("/fr/espace/connexion", data={"csrf": csrf_of(lp), "email": "amina.fictif@example.org", "password": "faux"}).status_code == 401
+    r = c.post("/fr/espace/connexion", data={"csrf": csrf_of(lp), "email": "amina.fictif@example.org", "password": "Espace-Fictif-2026"}, follow_redirects=False)
+    assert r.status_code == 303
+    home = c.get("/fr/espace").text
+    assert "ADS-M-2026-9001" in home and "ADS-M-2026-9002" not in home and "Personne" not in home
+    assert "ADS-M-2026-9001" in c.get("/fr/espace/carte").text
+    # pas d'accès à l'administration avec un compte d'espace personnel
+    assert c.get("/admin/", follow_redirects=False).status_code in (302, 303, 401, 403)
+    # bénévole : ne voit que ses tâches
+    admin_post(sec, "/admin/espaces", {"kind": "benevoles", "oid": str(ids[2])})
+    tok2 = _re.search(r"/espace/activation/([\w-]+)", sec.get("/admin/espaces").text).group(1)
+    c2 = TestClient(app, headers={"x-forwarded-for": "203.0.113.78"})
+    a2 = c2.get(f"/espace/activation/{tok2}").text
+    c2.post(f"/espace/activation/{tok2}", data={"csrf": csrf_of(a2), "password": "Benevole-Fictif-26", "password2": "Benevole-Fictif-26"})
+    l2 = c2.get("/fr/espace/connexion").text
+    c2.post("/fr/espace/connexion", data={"csrf": csrf_of(l2), "email": "benevole.fictif@example.org", "password": "Benevole-Fictif-26"})
+    h2 = c2.get("/fr/espace").text
+    assert "Tâche visible du bénévole" in h2 and "Tâche d'une autre personne" not in h2 and "Mon adhésion" not in h2
+    # désactivation : l'accès est coupé immédiatement
+    with SessionLocal() as db:
+        acc_id = db.scalar(select(PortalAccount.id).where(PortalAccount.email == "benevole.fictif@example.org"))
+    admin_post(sec, "/admin/espaces", {"toggle": str(acc_id)})
+    assert c2.get("/fr/espace", follow_redirects=False).status_code == 303
