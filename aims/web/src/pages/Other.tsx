@@ -70,7 +70,7 @@ export function Calendar() {
       sc(supabase.from('meetings').select('id,title,held_on,status,is_demo').gte('held_on', from).lte('held_on', to)).then(({ data }: any) => (data || []).map((r: any) => ({ d: r.held_on, k: 'Réunion', t: r.title, s: r.status, demo: r.is_demo, to: '/app/m/meetings' }))),
       sc(supabase.from('decisions').select('id,title,due_date,status,is_demo').gte('due_date', from).lte('due_date', to).neq('status', 'executee')).then(({ data }: any) => (data || []).map((r: any) => ({ d: r.due_date, k: 'Décision', t: r.title, s: r.status, demo: r.is_demo, to: '/app/m/decisions' }))),
       sc(supabase.from('inventory_items').select('id,name,expiry_date,is_demo').gte('expiry_date', from).lte('expiry_date', to)).then(({ data }: any) => (data || []).map((r: any) => ({ d: r.expiry_date, k: 'Péremption', t: r.name, demo: r.is_demo, to: '/app/m/inventory' }))),
-    ]).then(all => setItems(all.flat().sort((a, b) => a.d.localeCompare(b.d))))
+    ]).then(all => setItems(all.flat().filter(i => i.d).sort((a, b) => String(a.d).localeCompare(String(b.d)))))
   }, [branchFilter])
   const today = new Date().toISOString().slice(0, 10)
   const months = [...new Set(items.map(i => i.d.slice(0, 7)))]
