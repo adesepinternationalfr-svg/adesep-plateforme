@@ -70,4 +70,17 @@
     <a class="card link" href="/{{ lang }}/recrutement"><h3>{{ t("Recrutement") }}</h3></a>
   </div>
 </section>
+<section class="wrap block" id="mediatheque" aria-labelledby="media-title">
+  {% set media_labels = {"fr": ["Nos actions en images et vidéos", "Reportages de terrain", "Les reportages validés seront publiés ici. Les illustrations ne constituent pas des preuves d'intervention.", "Découvrir nos actualités"], "en": ["Our work in photos and videos", "Field reports", "Approved field reports will be published here. Illustrations are not evidence of completed activities.", "Discover our news"], "so": ["Hawlahayaga sawirro iyo muuqaallo", "Warbixinnada goobta", "Warbixinnada la ansixiyey halkan ayaa lagu daabici doonaa. Sawirrada tusaalaha ahi ma aha caddeyn hawlo la fuliyey.", "Akhri wararkayaga"]} %}
+  {% set m = media_labels.get(lang, media_labels["fr"]) %}
+  <h2 id="media-title">{{ m[0] }}</h2>
+  <div class="cards">
+    <article class="card">
+      <h3>{{ m[1] }}</h3>
+      <p>{{ m[2] }}</p>
+      <a class="btn ghost" href="/{{ lang }}/actualites">{{ m[3] }}</a>
+    </article>
+  </div>
+</section>
+
 {% endblock %}
