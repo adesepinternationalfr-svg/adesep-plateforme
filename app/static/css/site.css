@@ -125,3 +125,15 @@ html,body{overflow-x:clip}
 .mc-head{display:flex;gap:.7rem;align-items:center}.mc-name{font-size:1.3rem;font-weight:700;margin:.8rem 0 .2rem}
 .mc-qr svg{width:150px;height:150px}
 .form label input{display:block;width:100%;margin-top:.3rem;font-weight:400}.form label{margin:.9rem 0}
+
+/* NEXUS EXCELLENCE — public editorial layer */
+body:has(> .top) .wrap{max-width:1280px}
+.hero{padding:clamp(3rem,8vw,7rem) 0;background:linear-gradient(120deg,#073447 0%,#0b4f6c 72%,#176b76 100%)}
+.hero h1{font-size:clamp(2rem,5vw,4rem);max-width:22ch;letter-spacing:-.035em}
+.hero .btn.ghost{color:#fff;border-color:#cfe0e8}.hero .btn:not(.ghost){color:#1b1205}
+.block{padding-block:clamp(2.5rem,5vw,4.5rem)}
+.block h2{font-size:clamp(1.5rem,3vw,2.25rem);letter-spacing:-.025em}
+.block .card{padding:1.5rem;border-radius:16px;box-shadow:0 4px 16px #0734470a}
+.gallery figure{border-radius:16px}.gallery figcaption{padding:1rem}
+#mediatheque .cards{grid-template-columns:1fr}#mediatheque .card{border-inline-start:5px solid var(--sun)}
+@media(max-width:480px){.cards,.poles{grid-template-columns:minmax(0,1fr)}.cta .btn{width:100%;text-align:center}.gallery figcaption{padding:.65rem}}
