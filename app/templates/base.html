@@ -46,9 +46,9 @@
     <div>
       <img class="foot-logo" src="/static/img/logo-adesep-complet.png" alt="Logo ADESEP INTERNATIONAL : agir ensemble pour un avenir durable et solidaire" width="150" height="150" loading="lazy">
       <p class="brand-foot">ADESEP INTERNATIONAL</p>
-      <p>{{ t("Association loi 1901 — déclaration déposée le 15/12/2026, récépissé en attente") }}</p>
+      <p>{% if lang == 'en' %}French nonprofit association (1901 Act) — registration receipt issued on 16 December 2026{% elif lang == 'so' %}Urur samafal oo hoos yimaada sharciga Faransiiska ee 1901 — caddeynta diiwaangelinta la bixiyey 16 Diseembar 2026{% else %}Association loi 1901 — récépissé délivré le 16/12/2026{% endif %}</p>
       <p>{{ t("Siège : 6 Cours de Bohème, 35200 Rennes, France") }}</p>
-      <p>{% if config.RNA_NUMBER %}RNA : {{ config.RNA_NUMBER }}{% else %}{{ t("Numéro RNA : en attente de confirmation officielle") }}{% endif %}</p>
+      <p>RNA : W353026569</p>
     </div>
     <div><ul class="plain">{% for slug, title in footer %}<li><a href="/{{ lang }}/{{ slug }}">{{ t(title) }}</a></li>{% endfor %}<li><a href="/{{ lang }}/espace/connexion">{{ t("Mon espace adhérent ou bénévole") }}</a></li></ul></div>
     <div><ul class="plain">
