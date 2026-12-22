@@ -271,3 +271,83 @@ async def form_post(request: Request, lang: str, key: str, db: Session = Depends
     mailer.queue_internal(db, form, ref)
     mailer.flush(db)
     return render(request, "thanks.html", page_ctx(db, lang, form=form, ref=ref))
+
+
+NATIONAL_DETAILS = {
+  "fr_orientation": [
+    "Rendre les services essentiels accessibles à tous.",
+    "Faciliter l'accès aux droits et prévenir l'isolement.",
+    "Personnes isolées, nouveaux arrivants et familles.",
+    "Écoute, information et orientation vers les services compétents.",
+    "Services sociaux, associations et collectivités.",
+    "Orientations réalisées et suites connues."
+  ],
+  "fr_administratif": [
+    "Permettre à chacun de comprendre ses démarches.",
+    "Renforcer l'autonomie administrative.",
+    "Personnes confrontées aux difficultés administratives ou numériques.",
+    "Aide à la compréhension des courriers, formulaires et dossiers, sans conseil juridique réglementé.",
+    "France Services et acteurs de l'accès aux droits.",
+    "Démarches accompagnées et autonomie acquise."
+  ],
+  "fr_alphabetisation": [
+    "Favoriser l'autonomie par la maîtrise de la langue.",
+    "Développer la lecture, l'écriture et la communication quotidienne.",
+    "Adultes et jeunes selon les dispositifs adaptés.",
+    "Ateliers de français et alphabétisation, exercices pratiques.",
+    "Associations linguistiques et organismes de formation.",
+    "Participation et progression des apprentissages."
+  ],
+  "fr_emploi": [
+    "Favoriser une insertion professionnelle durable.",
+    "Renforcer les compétences de recherche d'emploi.",
+    "Demandeurs d'emploi et personnes éloignées du marché du travail.",
+    "CV, lettres, préparation aux entretiens et orientation vers la formation.",
+    "France Travail, missions locales et employeurs.",
+    "Candidatures accompagnées et parcours d'insertion."
+  ],
+  "fr_autisme": [
+    "Construire une société inclusive pour les personnes autistes.",
+    "Réduire l'isolement des familles et faciliter l'accès aux ressources.",
+    "Personnes autistes et proches aidants.",
+    "Écoute, information et orientation vers les professionnels qualifiés, sans diagnostic ni soin.",
+    "Associations spécialisées et structures médico-sociales.",
+    "Familles orientées et besoins identifiés."
+  ],
+  "fr_sante": [
+    "Promouvoir une santé accessible et la prévention.",
+    "Améliorer la compréhension des messages de santé.",
+    "Familles et personnes vulnérables.",
+    "Sensibilisation à l'hygiène, au dépistage et à la vaccination selon les recommandations officielles, sans acte médical.",
+    "Professionnels de santé et organismes de prévention.",
+    "Participants sensibilisés et orientations."
+  ],
+  "fr_couture": [
+    "Faire de l'apprentissage pratique un levier d'autonomie.",
+    "Développer les savoir-faire et favoriser l'insertion.",
+    "Personnes souhaitant apprendre la couture.",
+    "Ateliers progressifs, réparation textile et orientation professionnelle.",
+    "Artisans, associations et organismes de formation.",
+    "Participation et compétences acquises."
+  ],
+  "fr_proprete": [
+    "Améliorer le cadre de vie par l'engagement citoyen.",
+    "Sensibiliser au tri et à la réduction des déchets.",
+    "Habitants et bénévoles.",
+    "Actions collectives de propreté avec autorisations et équipements adaptés.",
+    "Collectivités et associations environnementales.",
+    "Participants, actions et déchets collectés."
+  ]
+}
+
+@router.get(f"/{LANG_RE}/activite/{{key}}")
+def national_activity(request: Request, lang: str, key: str, db: Session = Depends(get_db)):
+    ok_lang(lang)
+    activity = next((v for v in content.VISUELS_FR if v[0] == key), None)
+    if not activity or key not in NATIONAL_DETAILS:
+        return render(request, "error.html", page_ctx(db, lang, code=404), status=404)
+    from types import SimpleNamespace
+    labels = ["Vision", "Objectifs", "Publics concernés", "Actions envisagées", "Partenaires recherchés", "Indicateurs de suivi"]
+    body = "![Illustration de l’activité](/static/img/programmes/" + key + ".jpg)\n\n> Orientations proposées, sous réserve de validation, de moyens et de partenariats confirmés.\n\n" + "\n\n".join("## " + label + "\n" + value for label, value in zip(labels, NATIONAL_DETAILS[key])) + "\n\n[Contacter l’association](/{lang}/formulaire/contact) · [Retour aux activités](/{lang}/#national)"
+    p = SimpleNamespace(title=activity[1], summary=activity[2], body=body, lang="fr", status="publie", slug="activite/" + key)
+    return render(request, "page.html", page_ctx(db, lang, page=p, translated=(lang == "fr"), items=None))
