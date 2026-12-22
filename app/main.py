@@ -44,7 +44,7 @@ async def security_headers(request: Request, call_next):
     public_page = request.method in ("GET", "HEAD") and (
         path in ("/", "/health", "/robots.txt", "/sitemap.xml", "/sw.js", "/manifest.webmanifest")
         or path.startswith("/static/")
-        or (parts[0] in ("fr", "en", "so") and (
+        or (parts[0] in ("fr", "en", "so", "ar") and (
             len(parts) == 1 or (len(parts) == 2 and parts[1] != "espace")
             or (len(parts) == 3 and parts[1] in ("programme", "activite"))
         ))
