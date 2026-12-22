@@ -71,6 +71,30 @@
 <p><a class="btn" href="/{{ lang }}/antennes">{% if lang == 'ar' %}مشاريعنا ومواقعنا{% elif lang == 'so' %}Goobaha iyo mashaariicda{% elif lang == 'en' %}Our locations and projects{% else %}Nos implantations et projets{% endif %}</a></p>
 <p class="small">{% if lang == 'ar' %}خريطة تفاعلية؛ بيانات الأزمات المباشرة غير متصلة بعد.{% elif lang == 'so' %}Khariidad la dhaqaajin karo; xogta xaaladaha degdegga ah weli kuma xirna.{% elif lang == 'en' %}Interactive base map; live crisis feeds are not yet connected.{% else %}Fond de carte interactif ; les flux de crises en temps réel ne sont pas encore connectés.{% endif %}</p>
 </section>
+<section class="wrap block" id="observatoire">
+<h2>{{ {'fr':'Observatoire humanitaire mondial','en':'Global humanitarian observatory','so':'Kormeerka gargaarka caalamka','ar':'المرصد الإنساني العالمي'}[lang] }}</h2>
+<p>{{ {'fr':'Sources institutionnelles, données et recherches internationales. Consultez les publications originales et leurs dates.','en':'Institutional sources, data and international research. Consult original publications and their dates.','so':'Ilaha hay’adaha, xogta iyo cilmi-baarista caalamiga ah.','ar':'مصادر مؤسسية وبيانات وأبحاث دولية. راجع المنشورات الأصلية وتواريخها.'}[lang] }}</p>
+<div class="cards">
+{% for name,url,fr,en,so,ar in [
+('ReliefWeb','https://reliefweb.int/','Crises et rapports','Crises and reports','Xaaladaha degdegga ah','الأزمات والتقارير'),
+('HDX – OCHA','https://data.humdata.org/','Données humanitaires','Humanitarian data','Xogta gargaarka','البيانات الإنسانية'),
+('UNHCR','https://www.unhcr.org/refugee-statistics/','Statistiques des réfugiés','Refugee statistics','Tirakoobka qaxootiga','إحصاءات اللاجئين'),
+('GDACS','https://www.gdacs.org/','Alertes et cartes mondiales','Global alerts and maps','Digniinaha caalamka','الإنذارات والخرائط العالمية'),
+('WHO','https://data.who.int/','Statistiques de santé','Health statistics','Tirakoobka caafimaadka','إحصاءات الصحة'),
+('UNICEF','https://data.unicef.org/','Données sur les enfants','Data on children','Xogta carruurta','بيانات الأطفال')] %}
+<article class="card"><h3>{{ name }}</h3><p>{{ {'fr':fr,'en':en,'so':so,'ar':ar}[lang] }}</p><a class="btn" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ t("En savoir plus") }}</a></article>
+{% endfor %}
+</div>
+<h3>{{ {'fr':'Recherche mondiale','en':'Global search','so':'Raadinta caalamka','ar':'البحث العالمي'}[lang] }}</h3>
+<form action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer"><label for="global-q">{{ {'fr':'Sujet ou pays','en':'Topic or country','so':'Mawduuc ama dal','ar':'موضوع أو بلد'}[lang] }}</label><input id="global-q" name="q" required maxlength="200" style="width:100%;padding:12px;border:1px solid #82959d;border-radius:8px"><input type="hidden" name="as_sitesearch" value="reliefweb.int"><button class="btn" type="submit">{{ {'fr':'Rechercher sur ReliefWeb','en':'Search ReliefWeb','so':'Ka raadi ReliefWeb','ar':'ابحث في ReliefWeb'}[lang] }}</button></form>
+<h3>{{ {'fr':'Bibliothèque internationale','en':'International library','so':'Maktabadda caalamka','ar':'المكتبة الدولية'}[lang] }}</h3>
+<div class="cards">{% for name,url in [('PubMed','https://pubmed.ncbi.nlm.nih.gov/'),('Google Scholar','https://scholar.google.com/'),('Sphere','https://spherestandards.org/'),('Kaya','https://kayaconnect.org/'),('UNESCO','https://www.unesco.org/'),('World Bank Data','https://data.worldbank.org/')] %}<a class="card link" href="{{ url }}" target="_blank" rel="noopener noreferrer"><h3>{{ name }}</h3></a>{% endfor %}</div>
+<h3>{{ {'fr':'Résultats et transparence ADESEP','en':'ADESEP results and transparency','so':'Natiijooyinka ADESEP','ar':'نتائج أديـسيب والشفافية'}[lang] }}</h3>
+<p><a class="btn" href="/{{ lang }}/impact">{{ {'fr':'Consulter les indicateurs enregistrés','en':'View recorded indicators','so':'Eeg tilmaamayaasha','ar':'عرض المؤشرات المسجلة'}[lang] }}</a></p>
+<h3>{{ {'fr':'Outils IA et logiciels ouverts','en':'AI and open-source tools','so':'Qalabka AI iyo barnaamijyada furan','ar':'أدوات الذكاء الاصطناعي والبرمجيات المفتوحة'}[lang] }}</h3>
+<div class="cards">{% for name,url in [('Ollama','https://ollama.com/'),('Hugging Face','https://huggingface.co/'),('Argos Translate','https://www.argosopentech.com/'),('Whisper','https://github.com/openai/whisper')] %}<a class="card link" href="{{ url }}" target="_blank" rel="noopener noreferrer"><h3>{{ name }}</h3></a>{% endfor %}</div>
+<p class="small">{{ {'fr':'Liens externes : les outils IA ne sont pas exécutés sur ce site.','en':'External links: AI tools do not run on this website.','so':'Xiriirro dibadeed: qalabka AI kama shaqeeyo boggan.','ar':'روابط خارجية: أدوات الذكاء الاصطناعي لا تعمل داخل هذا الموقع.'}[lang] }}</p>
+</section>
 <section class="wrap block" id="medias-reels">
   <h2>{% if lang == "en" %}Our activities in photos and videos{% elif lang == "so" %}Sawirrada iyo muuqaallada hawlaheenna{% else %}Nos actions en photos et vidéos{% endif %}</h2>
   <p>{% if lang == "en" %}Documented activities will be published here after verification and consent.{% elif lang == "so" %}Hawlaha la xaqiijiyey ayaa halkan lagu daabici doonaa marka oggolaansho la helo.{% else %}Les reportages de terrain seront publiés ici après vérification et obtention des autorisations nécessaires. Les illustrations et maquettes ne sont pas des preuves de réalisation.{% endif %}</p>
