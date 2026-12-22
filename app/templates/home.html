@@ -14,18 +14,7 @@
   </div>
 </section>
 
-<section class="wrap block">
-  <h2>{{ t("Nos programmes prioritaires") }}</h2>
-  <div class="cards">
-    {% for key, p in progs if p %}
-    <article class="card">
-      <h3><a href="/{{ lang }}/programme/{{ key }}">{{ t(p.title) }}</a></h3>
-      <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ p.summary }}</p>
-      {% if p.status == "a_confirmer" %}<p class="tag">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
-    </article>
-    {% endfor %}
-  </div>
-</section>
+
 
 
 <section class="wrap block" id="national">
@@ -58,6 +47,19 @@
       {% for title, ref, txt in poles %}<li><strong>{{ title }}</strong><span>{{ ref }}</span></li>{% endfor %}
     </ol>
     <p><a href="/{{ lang }}/missions">{{ t("En savoir plus") }} →</a></p>
+  </div>
+</section>
+
+<section class="wrap block">
+  <h2>{{ t("Nos programmes prioritaires") }}</h2>
+  <div class="cards">
+    {% for key, p in progs if p %}
+    <article class="card">
+      <h3><a href="/{{ lang }}/programme/{{ key }}">{{ t(p.title) }}</a></h3>
+      <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ p.summary }}</p>
+      {% if p.status == "a_confirmer" %}<p class="tag">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
+    </article>
+    {% endfor %}
   </div>
 </section>
 
