@@ -4,8 +4,8 @@
   <div class="wrap">
     <h1>{{ t(page.title) }}</h1>
     {% set fr = page.lang != lang %}
-    <p class="lead"{% if fr and t(page.summary) == page.summary %} lang="fr" dir="ltr"{% endif %}>{{ t(page.summary) }}</p>
-    <div class="hero-text"{% if fr %} lang="fr" dir="ltr"{% endif %}>{{ md(t(page.body)) }}</div>
+    <p class="lead"{% if fr and t(page.summary) == page.summary %} lang="fr" dir="ltr"{% endif %}>{% if lang == "en" %}Solidarity, health, education and sustainable development, from Rennes to East Africa.{% else %}{{ t(page.summary) }}{% endif %}</p>
+    <div class="hero-text"{% if fr %} lang="fr" dir="ltr"{% endif %}>{% if lang == "en" %}<p>ADESEP INTERNATIONAL is a French nonprofit association based in Rennes, France. We promote solidarity, inclusion, health, education and sustainable development in France and internationally.</p>{% else %}{{ md(t(page.body)) }}{% endif %}</div>
     <p class="cta">
       <a class="btn" href="/{{ lang }}/faire-un-don">{{ t("Faire un don") }}</a>
       <a class="btn" style="background:#fff!important;color:#07465D!important;border:2px solid #fff!important" href="/{{ lang }}/formulaire/benevolat">{{ t("Devenir bénévole") }}</a>
