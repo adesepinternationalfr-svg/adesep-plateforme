@@ -56,6 +56,7 @@
     {% for key, p in progs if p %}
     <article class="card">
       <h3><a href="/{{ lang }}/programme/{{ key }}">{{ t(p.title) }}</a></h3>
+      {% if program_logos.get(key) %}<a href="/{{ lang }}/programme/{{ key }}"><img src="/static/img/{{ program_logos[key][0] }}" alt="{{ t(program_logos[key][1]) }}" loading="lazy" style="display:block;width:100%;max-width:260px;height:auto;margin:0 auto 1rem"></a>{% endif %}
       <p><a class="btn" href="/{{ lang }}/programme/{{ key }}">{{ t("En savoir plus") }}</a></p>
       <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ p.summary }}</p>
       {% if p.status == "a_confirmer" %}<p class="tag">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
