@@ -56,6 +56,7 @@
     {% for key, p in progs if p %}
     <article class="card">
       <h3><a href="/{{ lang }}/programme/{{ key }}">{{ t(p.title) }}</a></h3>
+      <p><a class="btn" href="/{{ lang }}/programme/{{ key }}">{{ t("En savoir plus") }}</a></p>
       <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ p.summary }}</p>
       {% if p.status == "a_confirmer" %}<p class="tag">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
     </article>
@@ -63,6 +64,10 @@
   </div>
 </section>
 
+<section class="wrap block" id="medias-reels">
+  <h2>{% if lang == "en" %}Our activities in photos and videos{% elif lang == "so" %}Sawirrada iyo muuqaallada hawlaheenna{% else %}Nos actions en photos et vidéos{% endif %}</h2>
+  <p>{% if lang == "en" %}Documented activities will be published here after verification and consent.{% elif lang == "so" %}Hawlaha la xaqiijiyey ayaa halkan lagu daabici doonaa marka oggolaansho la helo.{% else %}Les reportages de terrain seront publiés ici après vérification et obtention des autorisations nécessaires. Les illustrations et maquettes ne sont pas des preuves de réalisation.{% endif %}</p>
+</section>
 <section class="wrap block">
   <h2>{{ t("Comment agir") }}</h2>
   <div class="cards four">
