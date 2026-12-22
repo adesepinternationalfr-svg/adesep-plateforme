@@ -86,9 +86,7 @@ def verify_card(request: Request, token: str, db: Session = Depends(get_db)):
 
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
-    if config.PREVIEW_PASSWORD:
-        return "User-agent: *\nDisallow: /\n"
-    return f"User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: {config.SITE_URL}/sitemap.xml\n"
+    return f"User-agent: *\nDisallow: /admin\nDisallow: /api\nDisallow: /espace/\nDisallow: /*/espace/\nDisallow: /*/formulaire/\nDisallow: /verif/\nSitemap: {config.SITE_URL}/sitemap.xml\n"
 
 
 @router.get("/sitemap.xml")
@@ -99,7 +97,7 @@ def sitemap(db: Session = Depends(get_db)):
         urls.append(f"{config.SITE_URL}/{lang}/")
         urls += [f"{config.SITE_URL}/{lang}/{s}" for s in slugs if s not in ("accueil", "hors-connexion") and not s.startswith("prog-")]
         urls += [f"{config.SITE_URL}/{lang}/programme/{k}" for k in content.PROGRAM_SLUGS]
-        urls += [f"{config.SITE_URL}/{lang}/formulaire/{f.key}" for f in FORMS]
+        urls += [f"{config.SITE_URL}/{lang}/activite/{v[0]}" for v in content.VISUELS_FR + content.VISUELS_INT]
     body = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
     return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>',
                     media_type="application/xml")
