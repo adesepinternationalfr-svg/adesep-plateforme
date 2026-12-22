@@ -37,7 +37,7 @@ def get_page(db: Session, slug: str, lang: str) -> tuple[Page | None, bool]:
 
 
 def nav(db: Session, lang: str):
-    titles = {p.slug: p.title for p in db.scalars(select(Page).where(Page.lang == "fr"))}
+    titles = {p.slug: p.title for p in db.scalars(select(Page).where(Page.lang == "fr", Page.status != "brouillon"))}
     if lang != "fr":
         titles.update({p.slug: p.title for p in db.scalars(select(Page).where(Page.lang == lang, Page.status != "brouillon"))})
     return [(group, [(s, titles.get(s, s)) for s in slugs]) for group, slugs in content.NAV], \
@@ -122,8 +122,15 @@ def search(request: Request, lang: str, q: str = "", db: Session = Depends(get_d
     results = []
     if len(q) >= 2:
         like = f"%{q}%"
-        results = db.scalars(select(Page).where(Page.lang == "fr", Page.status != "brouillon",
-                                                or_(Page.title.ilike(like), Page.summary.ilike(like), Page.body.ilike(like))).limit(30)).all()
+        matches = db.scalars(select(Page).where(Page.lang.in_([lang, "fr"]), Page.status != "brouillon",
+                                                or_(Page.title.ilike(like), Page.summary.ilike(like), Page.body.ilike(like))).order_by((Page.lang == lang).desc(), Page.slug).limit(60)).all()
+        seen = set()
+        for match in matches:
+            if match.slug not in seen:
+                results.append(match)
+                seen.add(match.slug)
+            if len(results) >= 30:
+                break
     return render(request, "search.html", page_ctx(db, lang, q=q, results=results, prog_rev={v: k for k, v in content.PROGRAM_SLUGS.items()}))
 
 
