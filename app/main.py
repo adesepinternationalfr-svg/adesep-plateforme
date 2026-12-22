@@ -46,7 +46,7 @@ async def security_headers(request: Request, call_next):
         or path.startswith("/static/")
         or (parts[0] in ("fr", "en", "so") and (
             len(parts) == 1 or (len(parts) == 2 and parts[1] != "espace")
-            or (len(parts) == 3 and parts[1] == "programme")
+            or (len(parts) == 3 and parts[1] in ("programme", "activite"))
         ))
     )
     if config.PREVIEW_PASSWORD and not public_page:
