@@ -2,10 +2,10 @@
 {% block content %}
 <section class="hero">
   <div class="wrap">
-    <h1>{{ page.title }}</h1>
+    <h1>{{ t(page.title) }}</h1>
     {% set fr = page.lang != lang %}
     <p class="lead"{% if fr and t(page.summary) == page.summary %} lang="fr" dir="ltr"{% endif %}>{{ t(page.summary) }}</p>
-    <div class="hero-text"{% if fr %} lang="fr" dir="ltr"{% endif %}>{{ md(page.body) }}</div>
+    <div class="hero-text"{% if fr %} lang="fr" dir="ltr"{% endif %}>{{ md(t(page.body)) }}</div>
     <p class="cta">
       <a class="btn" href="/{{ lang }}/faire-un-don">{{ t("Faire un don") }}</a>
       <a class="btn" style="background:#fff!important;color:#07465D!important;border:2px solid #fff!important" href="/{{ lang }}/formulaire/benevolat">{{ t("Devenir bénévole") }}</a>
@@ -44,7 +44,7 @@
   <div>
     <h2>{{ t("Nos neuf pôles d'action") }}</h2>
     <ol class="poles">
-      {% for title, ref, txt in poles %}<li><strong>{{ title }}</strong><span>{{ ref }}</span></li>{% endfor %}
+      {% for title, ref, txt in poles %}<li><strong>{{ t(title) }}</strong><span>{{ t(ref) }}</span></li>{% endfor %}
     </ol>
     <p><a href="/{{ lang }}/missions">{{ t("En savoir plus") }} →</a></p>
   </div>
@@ -58,7 +58,7 @@
       <h3><a href="/{{ lang }}/programme/{{ key }}">{{ t(p.title) }}</a></h3>
       {% if program_logos.get(key) %}<a href="/{{ lang }}/programme/{{ key }}"><img src="/static/img/{{ program_logos[key][0] }}" alt="{{ t(program_logos[key][1]) }}" loading="lazy" style="display:block;width:100%;max-width:260px;height:auto;margin:0 auto 1rem"></a>{% endif %}
       <p><a class="btn" href="/{{ lang }}/programme/{{ key }}">{{ t("En savoir plus") }}</a></p>
-      <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ p.summary }}</p>
+      <p{% if p.lang != lang %} lang="fr" dir="ltr"{% endif %}>{{ t(p.summary) }}</p>
       {% if p.status == "a_confirmer" %}<p class="tag">{{ t("Contenu en cours de validation : certaines informations sont à confirmer.") }}</p>{% endif %}
     </article>
     {% endfor %}
