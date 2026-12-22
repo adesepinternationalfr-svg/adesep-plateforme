@@ -159,3 +159,19 @@ html,body{overflow-x:clip}
  #main .hero .lead{font-size:1.08rem}
  #main .cta{gap:.5rem}
 }
+
+/* ADESEP — palette institutionnelle validée */
+:root{--blue:#07465D;--blue-d:#073447;--sun:#E9AD30;--sun-d:#91600A;--ink:#18313D;--soft:#F4F8FA;--ok:#23854A;--line:#D5E3E7}
+#main .hero{background:linear-gradient(125deg,#073447,#07465D 65%,#17634D)}
+#main .band{background:#F4F8FA}
+#main .block h2{color:#07465D;border-inline-start:4px solid #E9AD30;padding-inline-start:.65rem}
+#main .gallery .card{background:#fff;border:1px solid #D5E3E7;overflow:hidden;padding:.55rem;display:flex;flex-direction:column}
+#main .gallery .card figure{margin:0;border:0}
+#main .gallery .card a{text-decoration:none}
+#main .gallery .card figcaption{color:#18313D;font-weight:650}
+#main .gallery .card>p:last-child{margin-top:auto;padding-top:.5rem}
+#main .gallery .card>p:last-child a{display:block;background:#1B7040;color:#fff;text-align:center;border-radius:8px;padding:.55rem .4rem;font-weight:650}
+#main .gallery .card>p:last-child a:hover{background:#155832}
+#main .hero .btn:not(.ghost),.top .donate{background:#E9AD30;color:#18313D}
+.top .menu-btn{background:#07465D;color:white}
+@media(max-width:560px){#main .gallery .card{padding:.35rem}#main .gallery .card>p:last-child a{font-size:.85rem}}
