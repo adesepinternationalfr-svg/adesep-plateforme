@@ -38,8 +38,18 @@ CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src '
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    # Version de test privée : mot de passe partagé (authentification HTTP Basic) sur tout le site
-    if config.PREVIEW_PASSWORD and request.url.path not in ("/health",):
+    # Public presentation pages are open; keep preview protection on all other routes.
+    path = request.url.path
+    parts = path.strip("/").split("/")
+    public_page = request.method in ("GET", "HEAD") and (
+        path in ("/", "/health", "/robots.txt", "/sitemap.xml", "/sw.js", "/manifest.webmanifest")
+        or path.startswith("/static/")
+        or (parts[0] in ("fr", "en", "so") and (
+            len(parts) == 1 or (len(parts) == 2 and parts[1] != "espace")
+            or (len(parts) == 3 and parts[1] == "programme")
+        ))
+    )
+    if config.PREVIEW_PASSWORD and not public_page:
         auth = request.headers.get("authorization", "")
         ok = False
         if auth.startswith("Basic "):
