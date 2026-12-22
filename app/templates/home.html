@@ -65,6 +65,12 @@
   </div>
 </section>
 
+<section class="wrap block" id="cartographie-mondiale">
+<h2>{% if lang == 'ar' %}الخريطة الإنسانية العالمية{% elif lang == 'so' %}Khariidadda gargaarka caalamka{% elif lang == 'en' %}Global humanitarian map{% else %}Cartographie humanitaire mondiale{% endif %}</h2>
+<iframe title="OpenStreetMap" src="https://www.openstreetmap.org/export/embed.html?bbox=-180%2C-75%2C180%2C75&amp;layer=mapnik" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:420px;border:1px solid #d5e0e5;border-radius:12px"></iframe>
+<p><a class="btn" href="/{{ lang }}/antennes">{% if lang == 'ar' %}مشاريعنا ومواقعنا{% elif lang == 'so' %}Goobaha iyo mashaariicda{% elif lang == 'en' %}Our locations and projects{% else %}Nos implantations et projets{% endif %}</a></p>
+<p class="small">{% if lang == 'ar' %}خريطة تفاعلية؛ بيانات الأزمات المباشرة غير متصلة بعد.{% elif lang == 'so' %}Khariidad la dhaqaajin karo; xogta xaaladaha degdegga ah weli kuma xirna.{% elif lang == 'en' %}Interactive base map; live crisis feeds are not yet connected.{% else %}Fond de carte interactif ; les flux de crises en temps réel ne sont pas encore connectés.{% endif %}</p>
+</section>
 <section class="wrap block" id="medias-reels">
   <h2>{% if lang == "en" %}Our activities in photos and videos{% elif lang == "so" %}Sawirrada iyo muuqaallada hawlaheenna{% else %}Nos actions en photos et vidéos{% endif %}</h2>
   <p>{% if lang == "en" %}Documented activities will be published here after verification and consent.{% elif lang == "so" %}Hawlaha la xaqiijiyey ayaa halkan lagu daabici doonaa marka oggolaansho la helo.{% else %}Les reportages de terrain seront publiés ici après vérification et obtention des autorisations nécessaires. Les illustrations et maquettes ne sont pas des preuves de réalisation.{% endif %}</p>
