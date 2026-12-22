@@ -170,7 +170,7 @@ VISUELS_INT = [
     ("int_handicap", "Handicap et protection", "Inclusion et accès aux services"),
     ("int_environnement", "Environnement et climat", "Reboisement et gestion des ressources"),
 ]
-PROGRAM_LOGOS = {"amira-hope": ("amira-hope.png", "Logo du programme AMIRA HOPE : l'espoir pour chaque enfant")}
+PROGRAM_LOGOS = {"amira-hope": ("amira-hope.png", "Logo du programme AMIRA HOPE : l'espoir pour chaque enfant"), "maila": ("maila-hope.svg", "MAILA HOPE")}
 
 
 # Carte des implantations : positions calculées sur les fonds de carte (Natural Earth, domaine public).
