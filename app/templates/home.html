@@ -17,6 +17,22 @@
 
 
 
+<section class="wrap block" id="approche-institutionnelle">
+<h2>{{ {'fr':'Notre vision et notre démarche','en':'Our vision and approach','so':'Aragtideenna iyo habka shaqadeenna','ar':'رؤيتنا ونهجنا'}[lang] }}</h2>
+<p>{{ {'fr':'ADESEP INTERNATIONAL est une association française dont le siège est à Rennes, France. Notre vocation est de favoriser la dignité, l’inclusion et l’autonomie des personnes vulnérables, en France et à l’international. Nous souhaitons construire des réponses adaptées aux besoins locaux, avec les familles, les professionnels et les institutions.','en':'ADESEP INTERNATIONAL is a French association based in Rennes, France. Our purpose is to promote dignity, inclusion and autonomy for vulnerable people in France and internationally. We aim to develop responses to local needs with families, professionals and institutions.','so':'ADESEP INTERNATIONAL waa urur Faransiis ah oo xaruntiisu tahay Rennes, Faransiiska. Ujeeddadeennu waa kor u qaadista karaamada, ka mid noqoshada bulshada iyo isku filnaanshaha dadka nugul gudaha Faransiiska iyo caalamkaba. Waxaan doonaynaa inaan qoysaska, xirfadlayaasha iyo hay’adaha kala shaqayno xalalka baahiyaha deegaanka.','ar':'ADESEP INTERNATIONAL جمعية فرنسية مقرها في رين، فرنسا. نسعى إلى تعزيز الكرامة والإدماج والاستقلالية للأشخاص المستضعفين في فرنسا وعلى المستوى الدولي، وإيجاد حلول للاحتياجات المحلية بالتعاون مع الأسر والمهنيين والمؤسسات.'}[lang] }}</p>
+<div class="cards">
+{% for fr,en,so,ar in [
+(('Comprendre les besoins','Identifier les obstacles à l’accès aux soins, à l’éducation, aux droits et à l’emploi par l’écoute des familles et la consultation des acteurs locaux.'),('Understanding needs','Identify barriers to healthcare, education, rights and employment by listening to families and consulting local stakeholders.'),('Fahamka baahiyaha','Ogaanshaha caqabadaha caafimaadka, waxbarashada, xuquuqda iyo shaqada iyadoo la dhageysanayo qoysaska lana tashanayo hay’adaha deegaanka.'),('فهم الاحتياجات','تحديد عوائق الوصول إلى الرعاية والتعليم والحقوق والعمل من خلال الاستماع للأسر والتشاور مع الجهات المحلية.')),
+(('Construire des solutions','Privilégier la prévention, la formation, l’orientation et l’accompagnement vers les services compétents. Chaque projet doit être adapté aux ressources et aux besoins identifiés.'),('Building solutions','Prioritise prevention, training, guidance and referrals to appropriate services. Each project must reflect identified needs and available resources.'),('Dhisidda xalalka','Mudnaanta sii ka hortagga, tababarka, hagidda iyo u gudbinta adeegyada ku habboon. Mashruuc kasta waa inuu ku salaysnaadaa baahiyaha iyo khayraadka jira.'),('بناء الحلول','إعطاء الأولوية للوقاية والتدريب والتوجيه والإحالة إلى الخدمات المختصة، وتكييف كل مشروع مع الاحتياجات والموارد المتاحة.')),
+(('Coopérer durablement','Rechercher des partenariats avec les associations, établissements de santé, écoles et institutions. Les engagements sont confirmés avant leur annonce publique.'),('Sustainable cooperation','Seek partnerships with associations, health facilities, schools and institutions. Commitments are confirmed before public announcement.'),('Iskaashi waara','Raadi iskaashi lala yeesho ururrada, xarumaha caafimaadka, dugsiyada iyo hay’adaha. Ballanqaadyada waa la xaqiijiyaa ka hor shaacinta.'),('التعاون المستدام','السعي إلى شراكات مع الجمعيات والمرافق الصحية والمدارس والمؤسسات، وتأكيد الالتزامات قبل الإعلان عنها.')),
+(('Évaluer et rendre compte','Définir des objectifs mesurables, suivre les actions et publier des résultats vérifiés, en respectant la confidentialité et la protection des enfants.'),('Evaluation and accountability','Set measurable objectives, monitor activities and publish verified results while respecting confidentiality and child protection.'),('Qiimayn iyo isla xisaabtan','Deji yoolal la cabbiri karo, la soco hawlaha, soona bandhig natiijooyin la xaqiijiyey iyadoo la ilaalinayo asturnaanta iyo carruurta.'),('التقييم والمساءلة','تحديد أهداف قابلة للقياس ومتابعة الأنشطة ونشر النتائج الموثقة مع احترام الخصوصية وحماية الأطفال.'))] %}
+{% set item = {'fr':fr,'en':en,'so':so,'ar':ar}[lang] %}
+<article class="card"><h3>{{ item[0] }}</h3><p>{{ item[1] }}</p></article>
+{% endfor %}
+</div>
+<p><a href="/{{ lang }}/missions">{{ t("En savoir plus") }} →</a></p>
+</section>
+
 <section class="wrap block" id="national">
   <h2>{{ t("Nos actions en France") }}</h2>
   <p class="muted">{{ t("Depuis Rennes, au plus près des familles.") }}</p>
