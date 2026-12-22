@@ -188,7 +188,18 @@ def world_alerts(lang: str):
                 parsed = urlparse(link)
                 if parsed.scheme != "https" or parsed.hostname not in ("gdacs.org", "www.gdacs.org"):
                     continue
-                items.append({"title": item.findtext("title", "")[:400], "date": item.findtext("pubDate", "")[:100], "link": link, "source": "GDACS"})
+                lat = item.findtext("{http://www.w3.org/2003/01/geo/wgs84_pos#}lat")
+                lon = item.findtext("{http://www.w3.org/2003/01/geo/wgs84_pos#}long")
+                point = item.findtext("{http://www.georss.org/georss}point", "").split()
+                if len(point) == 2 and (lat is None or lon is None):
+                    lat, lon = point
+                try:
+                    lat, lon = float(lat), float(lon)
+                    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                        lat = lon = None
+                except (TypeError, ValueError):
+                    lat = lon = None
+                items.append({"title": item.findtext("title", "")[:400], "date": item.findtext("pubDate", "")[:100], "link": link, "source": "GDACS", "lat": lat, "lon": lon})
             _alert_cache.update(time=time.monotonic(), items=items)
             return {"items": items, "stale": False}
         except Exception:
