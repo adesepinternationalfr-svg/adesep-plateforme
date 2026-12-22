@@ -33,7 +33,7 @@ app = FastAPI(title="ADESEP INTERNATIONAL — API", version="1.0", lifespan=life
               docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
 
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-       "form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
+       "frame-src https://www.openstreetmap.org; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
 
 
 @app.middleware("http")
