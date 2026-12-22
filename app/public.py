@@ -162,6 +162,39 @@ def impact_data(db: Session) -> dict:
     }
 
 
+_alert_cache = {"time": 0, "items": []}
+from threading import Lock
+_alert_lock = Lock()
+
+@router.get(f"/{LANG_RE}/alertes-mondiales")
+def world_alerts(lang: str):
+    """Public GDACS feed, cached; no personal data or user-controlled URLs."""
+    from urllib.request import urlopen, Request as URLRequest
+    from urllib.parse import urlparse
+    from xml.etree import ElementTree
+    ok_lang(lang)
+    with _alert_lock:
+        if time.monotonic() - _alert_cache["time"] < 900:
+            return {"items": _alert_cache["items"], "stale": False}
+        try:
+            with urlopen(URLRequest("https://www.gdacs.org/xml/rss.xml", headers={"User-Agent": "ADESEP humanitarian observatory"}), timeout=8) as response:
+                raw = response.read(2000001)
+            if len(raw) > 2000000 or b"<!DOCTYPE" in raw.upper():
+                raise ValueError("Invalid feed")
+            root = ElementTree.fromstring(raw)
+            items = []
+            for item in root.findall(".//item")[:25]:
+                link = item.findtext("link", "")
+                parsed = urlparse(link)
+                if parsed.scheme != "https" or parsed.hostname not in ("gdacs.org", "www.gdacs.org"):
+                    continue
+                items.append({"title": item.findtext("title", "")[:400], "date": item.findtext("pubDate", "")[:100], "link": link, "source": "GDACS"})
+            _alert_cache.update(time=time.monotonic(), items=items)
+            return {"items": items, "stale": False}
+        except Exception:
+            return {"items": _alert_cache["items"], "stale": True}
+
+
 @router.get(f"/{LANG_RE}/{{slug}}")
 def page(request: Request, lang: str, slug: str, db: Session = Depends(get_db)):
     ok_lang(lang)
