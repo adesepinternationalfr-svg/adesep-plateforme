@@ -175,3 +175,9 @@ html,body{overflow-x:clip}
 #main .hero .btn:not(.ghost),.top .donate{background:#E9AD30;color:#18313D}
 .top .menu-btn{background:#07465D;color:white}
 @media(max-width:560px){#main .gallery .card{padding:.35rem}#main .gallery .card>p:last-child a{font-size:.85rem}}
+
+/* Accessible hero actions: explicit contrast in every interaction state */
+.hero .cta a.btn.ghost,.hero .cta a.btn.ghost:link,.hero .cta a.btn.ghost:visited,#main .hero .cta a.btn.ghost{background:#fff!important;color:#07465D!important;border:2px solid #fff!important;font-weight:700}
+.hero .cta a.btn.ghost:hover,.hero .cta a.btn.ghost:focus-visible,#main .hero .cta a.btn.ghost:hover{background:#E4F3EA!important;color:#073447!important}
+.hero .cta a.btn:not(.ghost),#main .hero .cta a.btn:not(.ghost){background:#E9AD30!important;color:#18313D!important}
+@media(max-width:560px){.hero .cta,#main .hero .cta{display:grid;grid-template-columns:1fr;gap:.65rem}.hero .cta a.btn{display:block;width:100%;text-align:center;min-height:44px}}
