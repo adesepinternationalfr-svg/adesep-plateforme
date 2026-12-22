@@ -182,10 +182,3 @@ html,body{overflow-x:clip}
 .hero .cta a.btn:not(.ghost),#main .hero .cta a.btn:not(.ghost){background:#E9AD30!important;color:#18313D!important}
 @media(max-width:560px){.hero .cta,#main .hero .cta{display:grid;grid-template-columns:1fr;gap:.65rem}.hero .cta a.btn{display:block;width:100%;text-align:center;min-height:44px}}
 
-/* Public background: Bordeaux, with light reading surfaces for contrast. */
-#main{background:#781D32;padding-bottom:1.5rem}
-#main>.wrap:not(.hero){background:#fff;border-radius:16px;margin-block:1.25rem;width:calc(100% - 2rem)}
-#main>.band{background:#F8EFF1}
-#main>.band>.wrap{background:transparent}
-#main>.block>h2{color:#07465D}
-@media(max-width:560px){#main>.wrap:not(.hero){width:calc(100% - 1rem);margin-block:.75rem;border-radius:12px}}
