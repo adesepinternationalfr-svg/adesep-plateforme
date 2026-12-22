@@ -112,7 +112,7 @@ def home(request: Request, lang: str, db: Session = Depends(get_db)):
     page, _ = get_page(db, "accueil", lang)
     progs = [(k, get_page(db, slug, lang)[0]) for k, slug in content.PROGRAM_SLUGS.items()]
     return render(request, "home.html", page_ctx(db, lang, page=page, progs=progs, poles=content.POLES,
-                                                   vis_fr=content.VISUELS_FR, vis_int=content.VISUELS_INT))
+                                                   vis_fr=content.VISUELS_FR, vis_int=content.VISUELS_INT, program_logos=content.PROGRAM_LOGOS))
 
 
 @router.get(f"/{LANG_RE}/recherche")
