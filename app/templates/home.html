@@ -33,7 +33,7 @@
     <p class="muted">{{ t("En Afrique de l'Est, notamment dans la région d'Awdal et au Somaliland.") }}</p>
     <div class="gallery g5">
       {% for f, title, alt in vis_int %}
-      <article class="card"><a href="/{{ lang }}/activite/{{ f }}"><figure><img src="/static/img/programmes/{{ f }}.jpg" alt="{{ t(title) }}" loading="lazy" width="320" height="505"><figcaption>{{ t(title) }}</figcaption></figure></a><p><a href="/{{ lang }}/activite/{{ f }}">{{ t("En savoir plus") }} →</a></p></article>
+      <article class="card"><a href="/{{ lang }}/activite/{{ f }}"><figure><img src="/static/img/programmes/{{ f }}.jpg" alt="{{ t(title) }}" loading="lazy" width="320" height="505"><figcaption>{{ t(title) }}</figcaption></figure></a><p><a class="btn" href="/{{ lang }}/activite/{{ f }}">{{ t("En savoir plus") }}</a></p></article>
       {% endfor %}
     </div>
     <p class="small">{{ t("Visuels d'illustration. Ils présentent nos axes d'intervention ; chaque action est mise en œuvre selon les moyens et les partenariats confirmés.") }}</p>
