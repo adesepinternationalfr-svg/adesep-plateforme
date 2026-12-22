@@ -340,10 +340,93 @@ NATIONAL_DETAILS = {
   ]
 }
 
+NATIONAL_DETAILS.update({
+  "int_education": [
+    "Un accès équitable à l’éducation.",
+    "Renforcer les apprentissages des femmes, filles et jeunes.",
+    "Enfants, jeunes et adultes éloignés de l’éducation.",
+    "Alphabétisation, soutien scolaire, formation des éducateurs et bibliothèques communautaires.",
+    "Écoles, associations et organismes éducatifs.",
+    "Participation et progression des apprentissages."
+  ],
+  "int_sante": [
+    "Une meilleure santé pour les communautés.",
+    "Prévenir les maladies et faciliter l’accès aux soins.",
+    "Mères, enfants et populations vulnérables.",
+    "Sensibilisation, nutrition et orientation vers les professionnels habilités.",
+    "Hôpitaux et organismes de santé.",
+    "Personnes sensibilisées et orientées."
+  ],
+  "int_eau": [
+    "Un accès durable à l’eau et à l’hygiène.",
+    "Réduire les risques sanitaires.",
+    "Communautés ayant un accès insuffisant à l’eau.",
+    "Études des besoins, sensibilisation, équipements et assainissement selon faisabilité.",
+    "Collectivités et spécialistes de l’eau.",
+    "Accès amélioré et équipements fonctionnels."
+  ],
+  "int_agriculture": [
+    "Des communautés rurales plus résilientes.",
+    "Renforcer la sécurité alimentaire et les compétences agricoles.",
+    "Agriculteurs, éleveurs et familles rurales.",
+    "Formation, pratiques durables et appui aux filières locales.",
+    "Coopératives et spécialistes agricoles.",
+    "Participants formés et pratiques adoptées."
+  ],
+  "int_peche": [
+    "Une économie maritime durable.",
+    "Soutenir les moyens de subsistance des communautés côtières.",
+    "Pêcheurs artisanaux et acteurs locaux.",
+    "Formation à la sécurité, conservation et valorisation durable des produits, sous réserve des autorisations.",
+    "Coopératives et organismes maritimes.",
+    "Participants formés et projets évalués."
+  ],
+  "int_entrepreneuriat": [
+    "Une autonomie économique inclusive.",
+    "Développer les compétences entrepreneuriales.",
+    "Femmes, jeunes et personnes vulnérables.",
+    "Formation, accompagnement de projets et orientation vers les organismes de financement autorisés.",
+    "Coopératives et organismes de formation.",
+    "Projets accompagnés et parcours suivis."
+  ],
+  "int_formation": [
+    "Des perspectives professionnelles pour les jeunes.",
+    "Développer les compétences adaptées aux besoins locaux.",
+    "Jeunes et demandeurs d’emploi.",
+    "Formation professionnelle, orientation et rapprochement avec les employeurs.",
+    "Établissements de formation et entreprises.",
+    "Formations suivies et insertions documentées."
+  ],
+  "int_humanitaire": [
+    "Une aide digne et impartiale.",
+    "Répondre aux besoins essentiels selon les capacités disponibles.",
+    "Populations touchées par les crises.",
+    "Évaluation des besoins, recherche de ressources et coordination de l’aide avec les acteurs habilités.",
+    "ONG et institutions humanitaires.",
+    "Aide effectivement distribuée et besoins couverts."
+  ],
+  "int_handicap": [
+    "Une société accessible et inclusive.",
+    "Faciliter l’accès aux services et soutenir les aidants.",
+    "Personnes handicapées et familles.",
+    "Orientation, sensibilisation, équipements adaptés et accompagnement vers les professionnels.",
+    "Associations spécialisées et centres de rééducation.",
+    "Personnes accompagnées et équipements remis."
+  ],
+  "int_environnement": [
+    "Des territoires résilients face au climat.",
+    "Préserver les ressources et renforcer la sensibilisation.",
+    "Communautés locales et jeunes.",
+    "Reboisement adapté, gestion des ressources et éducation environnementale.",
+    "Collectivités et spécialistes environnementaux.",
+    "Actions réalisées et suivi des plantations."
+  ]
+})
+
 @router.get(f"/{LANG_RE}/activite/{{key}}")
 def national_activity(request: Request, lang: str, key: str, db: Session = Depends(get_db)):
     ok_lang(lang)
-    activity = next((v for v in content.VISUELS_FR if v[0] == key), None)
+    activity = next((v for v in content.VISUELS_FR + content.VISUELS_INT if v[0] == key), None)
     if not activity or key not in NATIONAL_DETAILS:
         return render(request, "error.html", page_ctx(db, lang, code=404), status=404)
     from types import SimpleNamespace
