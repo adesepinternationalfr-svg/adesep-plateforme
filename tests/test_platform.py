@@ -121,8 +121,20 @@ def test_mobile_ready(client):
 
 def test_search_and_seo(client):
     assert "Nos statuts" in client.get("/fr/recherche?q=dissolution").text
-    sm = client.get("/sitemap.xml").text
-    assert "/ar/statuts" in sm and "/fr/formulaire/adhesion" in sm
+    from xml.etree import ElementTree as ET
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    urls = [node.text for node in ET.fromstring(sitemap.text).findall("s:url/s:loc", ns)]
+    for lang in config.LANGS:
+        assert f"{config.SITE_URL}/{lang}/" in urls
+        assert f"{config.SITE_URL}/{lang}/statuts" in urls
+    assert all(not any(part in url for part in ("/formulaire/", "/espace/", "/espace", "/admin", "/api/", "/verif/")) for url in urls)
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200
+    for directive in ("Disallow: /admin", "Disallow: /api", "Disallow: /*/espace/", "Disallow: /*/formulaire/", "Disallow: /verif/"):
+        assert directive in robots.text
+    assert f"Sitemap: {config.SITE_URL}/sitemap.xml" in robots.text
     assert '"@type":"NGO"' in client.get("/fr/").text
 
 
@@ -401,15 +413,24 @@ def test_translation_override_from_admin():
     assert "Give now" in TestClient(app).get("/en/").text
 
 
-def test_preview_password_protects_site():
-    config.PREVIEW_PASSWORD = "apercu"
-    try:
-        c = TestClient(app)
-        assert c.get("/fr/").status_code == 401
-        assert c.get("/fr/", auth=("x", "apercu")).status_code == 200
+def test_preview_password_protects_private_routes(monkeypatch):
+    # The public presentation is intentionally open even while preview mode
+    # protects administrative, member and form routes.
+    monkeypatch.setattr(config, "PREVIEW_PASSWORD", "apercu")
+    with TestClient(app) as c:
+        for lang in config.LANGS:
+            assert c.get(f"/{lang}/").status_code == 200
+            assert c.get(f"/{lang}/statuts").status_code == 200
         assert c.get("/health").status_code == 200
-    finally:
-        config.PREVIEW_PASSWORD = ""
+        assert c.get("/sitemap.xml").status_code == 200
+        for path in ("/admin/connexion", "/fr/espace", "/fr/espace/connexion", "/fr/formulaire/adhesion"):
+            r = c.get(path, follow_redirects=False)
+            assert r.status_code == 401, path
+            assert r.headers["www-authenticate"].startswith("Basic ")
+            assert c.get(path, auth=("x", "incorrect"), follow_redirects=False).status_code == 401, path
+        assert c.post("/fr/formulaire/adhesion", data={}).status_code == 401
+        assert c.get("/admin/connexion", auth=("x", "apercu")).status_code == 200
+        assert c.get("/fr/formulaire/adhesion", auth=("x", "apercu")).status_code == 200
 
 
 # ------------------------------------------------------------------ phase 3 : adhérents, finances, PWA, impact
